@@ -2,6 +2,7 @@ import type { Etat, Veille } from "./types";
 
 export async function chargerEtat(): Promise<Etat> {
   const r = await fetch("/api/etat", { cache: "no-store" });
+  if (r.status === 401) window.location.href = "/connexion?suite=" + encodeURIComponent(location.pathname + location.hash);
   if (!r.ok) throw new Error(`Erreur ${r.status}`);
   return r.json();
 }

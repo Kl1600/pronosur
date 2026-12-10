@@ -39,7 +39,7 @@ export default function App() {
         setEtat(e);
         setErreur(null);
       })
-      .catch(() => setErreur("Impossible de lire les données. Vérifie que la fenêtre « lancer_site » est toujours ouverte."));
+      .catch(() => setErreur("Impossible de lire les données pour le moment. Le serveur se met à jour : réessaie dans une minute."));
     chargerVeille()
       .then(setVeille)
       .catch(() => undefined);
