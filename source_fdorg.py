@@ -13,6 +13,7 @@ import json
 import os
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -37,14 +38,36 @@ def disponible():
     return bool(cle())
 
 
+_APPELS = []  # horodatages des derniers appels (offre gratuite : 10 par minute)
+
+
+def _attendre_tour(max_par_minute=8):
+    """Attend si besoin pour rester sous la limite d'appels de l'offre gratuite."""
+    while True:
+        maintenant = time.time()
+        _APPELS[:] = [t for t in _APPELS if maintenant - t < 60]
+        if len(_APPELS) < max_par_minute:
+            _APPELS.append(maintenant)
+            return
+        time.sleep(60 - (maintenant - _APPELS[0]) + 0.5)
+
+
 def _appel(params, garde=600):
     """Un appel à l'API, gardé en mémoire `garde` secondes (respecte la limite de 10 appels/min)."""
     url = API + "?" + urllib.parse.urlencode(params)
     if url in _CACHE and time.time() - _CACHE[url][0] < garde:
         return _CACHE[url][1]
     req = urllib.request.Request(url, headers={"X-Auth-Token": cle(), "User-Agent": "PronoSur"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        d = json.loads(r.read().decode())
+    for essai in range(3):
+        _attendre_tour()
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                d = json.loads(r.read().decode())
+            break
+        except urllib.error.HTTPError as ex:
+            if ex.code != 429 or essai == 2:
+                raise
+            time.sleep(61)  # limite dépassée : on attend que la minute se libère
     _CACHE[url] = (time.time(), d)
     return d
 
