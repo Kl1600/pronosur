@@ -45,6 +45,8 @@ CONFIG_DEFAUT = {
     "minutes_avant_match_ia": 60,
     "modele_ia": "claude-sonnet-5-5",
     "seuil_value": 0.05,
+    # part maximale des cotes des bookmakers dans l'estimation finale (le reste : modèle, presse, IA, vos pronos)
+    "poids_marche_max": 0.5,
 }
 # championnats affichés (calendrier + cotes football-data)
 TOUTES_LIGUES = ["E0", "SP1", "I1", "D1", "F1", "T1", "P1", "N1", "B1"]
@@ -383,13 +385,15 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
     etat["suivi_surs"] = paris.suivi_surs(etat["historique"])
     etat["suivi_joueurs"] = paris.suivi_joueurs(etat["historique"])
     etat["test_surs"] = REGLAGES.get("_test_surs")
+    max_m = float(cfg.get("poids_marche_max", 0.5))
+    etat["poids"]["marche"] = min(etat["poids"].get("marche", max_m), max_m)
     for m in etat["a_venir"].values():
         recalculer(m, etat)
     lancer_meta([x for x in toutes if x in TOUTES_LIGUES + LIGUES_MODELE], forcer=forcer_entrainement)
     mm = META["modele"]
     etat["meta"] = {k: mm[k] for k in ("actif", "test", "n", "appris_le", "noms", "W")} if mm else None
     # 6. apprentissage des poids
-    nouveaux, n, ll = moteur.apprendre_poids(etat["historique"], etat["poids"])
+    nouveaux, n, ll = moteur.apprendre_poids(etat["historique"], etat["poids"], max_m)
     if ll is not None and nouveaux != etat["poids"]:
         log(f"Nouveaux poids appris sur {n} matchs : {nouveaux}")
         etat["poids"] = nouveaux
@@ -531,7 +535,8 @@ def recalculer(m, etat):
             log("Méta-modèle : calcul impossible", traceback.format_exc())
     m["p_appris"] = p_appris
     if p_appris:
-        pf = moteur.combiner(None, p_appris, [tuple(x) for x in m["humains"]], m["ia_delta"], etat["poids"], m["presse"])
+        # le méta-modèle s'appuie surtout sur les cotes : on le mélange avec notre modèle selon le même plafond
+        pf = moteur.combiner(p_mod, p_appris, [tuple(x) for x in m["humains"]], m["ia_delta"], etat["poids"], m["presse"])
         # absences : le méta-modèle ne les connaît pas ; même décalage que la part du modèle (plus fort avec la compo officielle)
         if pa and m.get("p_modele"):
             k = 0.5 if m.get("compo_officielle") else 1 - etat["poids"].get("marche", 0.8)

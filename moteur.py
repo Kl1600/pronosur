@@ -284,30 +284,38 @@ def combiner(p_mod, p_mar, humains, ia_delta, poids, presse=None):
     return list(base / base.sum())
 
 
-def apprendre_poids(historique, actuels):
-    """Cherche les poids qui auraient donné les meilleures probabilités sur les matchs déjà joués."""
+def apprendre_poids(historique, actuels, max_marche=0.5):
+    """
+    Cherche les poids qui auraient donné les meilleures probabilités sur les matchs déjà joués.
+    Les cotes ne pèsent jamais plus de max_marche (réglage « poids_marche_max » de config.json) :
+    le bot doit s'appuyer aussi sur son modèle, les pronostiqueurs, l'IA et vos pronos.
+    """
     regles = [h for h in historique if h.get("resultat") is not None and h.get("p_marche")]
+    actuels = {**actuels, "marche": min(actuels.get("marche", max_marche), max_marche)}
+    actuels.setdefault("presse", 0.05)
     if len(regles) < 20:
         return actuels, len(regles), None
     avec_h = sum(1 for h in regles if h.get("humains"))
     avec_ia = sum(1 for h in regles if h.get("ia_delta"))
-    # Poids du marché : les cotes sont la meilleure source connue. Avec peu de matchs, le hasard peut faire
-    # croire que le modèle seul est meilleur (ex. 28 matchs -> marché 0 %) : on garde 80 % tant qu'il n'y a pas
-    # au moins 300 matchs réglés, et on ne descend jamais sous 50 %.
-    grille_m = np.arange(0.5, 1.01, 0.1) if len(regles) >= 300 else [0.8]
+    avec_p = sum(1 for h in regles if h.get("presse") in (0, 1, 2))
+    # Avec peu de matchs, le hasard peut tromper : on ne cherche le poids des cotes qu'à partir de 100 matchs
+    # réglés, entre 20 % et le maximum autorisé.
+    grille_m = np.arange(0.2, max_marche + 1e-9, 0.05) if len(regles) >= 100 else [actuels["marche"]]
     grille_h = np.arange(0, 0.51, 0.05) if avec_h >= 15 else [actuels["humain"]]
     grille_i = np.arange(0, 1.51, 0.25) if avec_ia >= 15 else [actuels["ia"]]
+    grille_p = np.arange(0, 0.31, 0.05) if avec_p >= 15 else [actuels["presse"]]
     meilleur, best = actuels, 1e9
     for wm in grille_m:
         for bh in grille_h:
             for bi in grille_i:
-                pw = {"marche": float(wm), "humain": float(bh), "ia": float(bi)}
-                ll = 0.0
-                for h in regles:
-                    q = combiner(h.get("p_modele"), h["p_marche"], [tuple(x) for x in h.get("humains", [])],
-                                 h.get("ia_delta"), pw)
-                    ll -= np.log(max(q[h["resultat"]], 1e-6))
-                ll /= len(regles)
-                if ll < best:
-                    best, meilleur = ll, pw
+                for bp in grille_p:
+                    pw = {"marche": round(float(wm), 2), "humain": round(float(bh), 2), "ia": round(float(bi), 2), "presse": round(float(bp), 2)}
+                    ll = 0.0
+                    for h in regles:
+                        q = combiner(h.get("p_modele"), h["p_marche"], [tuple(x) for x in h.get("humains", [])],
+                                     h.get("ia_delta"), pw, h.get("presse"))
+                        ll -= np.log(max(q[h["resultat"]], 1e-6))
+                    ll /= len(regles)
+                    if ll < best:
+                        best, meilleur = ll, pw
     return meilleur, len(regles), best
