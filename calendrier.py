@@ -5,6 +5,7 @@ Le bot y ajoute ses probabilités (voir bot.maj_coupes et moteur.predire_inter).
 
 Remarque : l'API refuse les plages de dates ; on interroge donc jour par jour (en parallèle).
 """
+import source_fdorg
 import csv
 import json
 import os
@@ -188,7 +189,7 @@ def tous_les_matchs(jours=None, slugs=None):
     debut = datetime.now(timezone.utc).date()
     taches = [(s, debut + timedelta(days=i)) for s in slugs for i in range((jours or horizon(s)) + 1)]
     res = _plusieurs(taches)
-    tout, vus = [], set()
+    tout, vus, bloques = [], set(), []
     for s in slugs:
         erreurs, n = 0, 0
         nj = jours or horizon(s)
@@ -207,6 +208,21 @@ def tous_les_matchs(jours=None, slugs=None):
         nom = COMPETITIONS[s]["nom"]
         etat_sources[nom] = {"type": COMPETITIONS[s]["type"], "n": n, "jours": nj,
                              "ok": erreurs <= nj // 2, "erreurs": erreurs}
+        if erreurs > nj // 2:
+            bloques.append(s)
+    # ESPN refuse la connexion (fréquent depuis un serveur) : on prend ces compétitions chez football-data.org
+    if bloques and source_fdorg.disponible():
+        try:
+            secours = source_fdorg.matchs_a_venir(bloques, COMPETITIONS)
+            for m in secours:
+                if m["cle"] not in vus:
+                    vus.add(m["cle"]); tout.append(m)
+            for s in {m["slug"] for m in secours}:
+                nom = COMPETITIONS[s]["nom"]
+                etat_sources[nom] = {**etat_sources.get(nom, {}), "ok": True, "source": "football-data.org",
+                                     "n": sum(1 for m in secours if m["slug"] == s)}
+        except Exception as ex:
+            print("football-data.org indisponible :", ex, flush=True)
     return sorted(tout, key=lambda m: m["coup_envoi"])
 
 
@@ -223,7 +239,14 @@ def resultats(slug, debut, fin):
     """Résultats entre deux dates : {(dom, ext): {"resultat": 0/1/2, "score": [buts dom, buts ext]}}"""
     jours = [(slug, debut + timedelta(days=i)) for i in range((fin - debut).days + 1)]
     out = {}
-    for t, evs in _plusieurs(jours).items():
+    reponses = _plusieurs(jours)
+    if all(isinstance(evs, Exception) for evs in reponses.values()) and source_fdorg.disponible():
+        # ESPN injoignable : résultats pris chez football-data.org (mêmes noms d'équipes que leurs matchs)
+        try:
+            return source_fdorg.resultats(slug, debut, fin, COMPETITIONS)
+        except Exception:
+            return {}
+    for t, evs in reponses.items():
         if isinstance(evs, Exception):
             continue
         for ev in evs:
