@@ -7,7 +7,7 @@
 #  - installe Python, pandas, numpy, scipy (dans un environnement à part : /opt/pronosur/venv)
 #  - copie le bot dans /opt/pronosur (etat.json, réglages... gardés s'ils existent déjà)
 #  - lance bot.py et serveur_site.py en services : ils redémarrent seuls (plantage, redémarrage du serveur)
-#  - installe Caddy : le site en HTTPS, protégé par un mot de passe
+#  - installe Caddy : le site en HTTPS, avec une page de connexion (porte.py, « rester connecté »)
 #  - ferme tous les ports sauf SSH, 80 et 443
 set -euo pipefail
 
@@ -55,15 +55,16 @@ chmod 600 "$CIBLE"/token.txt "$CIBLE"/cle_ia.txt "$CIBLE"/canal.txt 2>/dev/null 
 echo "==> Python (pandas, numpy, scipy)"
 [ -x "$CIBLE/venv/bin/python" ] || python3 -m venv "$CIBLE/venv"
 "$CIBLE/venv/bin/pip" install -q --upgrade pip
-"$CIBLE/venv/bin/pip" install -q pandas numpy scipy
+"$CIBLE/venv/bin/pip" install -q pandas numpy scipy bcrypt
 if [ -f "$CIBLE/requirements.txt" ]; then "$CIBLE/venv/bin/pip" install -q -r "$CIBLE/requirements.txt"; fi
 chown -R "$UTIL:$UTIL" "$CIBLE"
 
 echo "==> Services (redémarrage automatique)"
-for nom in bot site; do
+for nom in bot site porte; do
   if [ "$nom" = bot ]; then
     # SANS_TELEGRAM=1 : le serveur calcule les pronos pour le site, le bot Telegram reste sur le Mac
     if [ "${SANS_TELEGRAM:-0}" = 1 ]; then cmd="$CIBLE/venv/bin/python -u serveur/bot_sans_telegram.py"; else cmd="$CIBLE/venv/bin/python -u bot.py"; fi
+  elif [ "$nom" = porte ]; then cmd="$CIBLE/venv/bin/python -u serveur/porte.py"   # page de connexion du site
   else cmd="$CIBLE/venv/bin/python -u serveur_site.py --sans-navigateur"; fi
   cat > /etc/systemd/system/pronosur-$nom.service <<UNIT
 [Unit]
@@ -77,7 +78,7 @@ WorkingDirectory=$CIBLE
 ExecStart=$cmd
 Restart=always
 RestartSec=10
-Environment=TZ=Europe/Paris PYTHONUNBUFFERED=1
+Environment=TZ=Europe/Paris PYTHONUNBUFFERED=1 CONF_PORTE=/etc/pronosur/porte.conf
 StandardOutput=append:$CIBLE/$nom.log
 StandardError=append:$CIBLE/$nom.log
 
@@ -86,8 +87,6 @@ WantedBy=multi-user.target
 UNIT
 done
 systemctl daemon-reload
-systemctl enable pronosur-bot pronosur-site >/dev/null
-systemctl restart pronosur-bot pronosur-site
 
 echo "==> Caddy (HTTPS + mot de passe)"
 if ! command -v caddy >/dev/null; then
@@ -105,12 +104,23 @@ CONF
   chmod 600 /etc/caddy/pronosur.conf
 fi
 . /etc/caddy/pronosur.conf
+
+echo "==> Page de connexion (mot de passe + « rester connecté »)"
+mkdir -p /etc/pronosur
+CLE_COOKIE=""
+if [ -f /etc/pronosur/porte.conf ]; then CLE_COOKIE="$(sed -n "s/^CLE_COOKIE='\(.*\)'$/\1/p" /etc/pronosur/porte.conf)"; fi
+if [ -z "$CLE_COOKIE" ]; then CLE_COOKIE="$(head -c 32 /dev/urandom | base64)"; fi
+cat > /etc/pronosur/porte.conf <<CONF
+HASH='$HASH'
+CLE_COOKIE='$CLE_COOKIE'
+CONF
+chown root:"$UTIL" /etc/pronosur/porte.conf; chmod 640 /etc/pronosur/porte.conf
+systemctl daemon-reload
+systemctl enable pronosur-bot pronosur-site pronosur-porte >/dev/null
+systemctl restart pronosur-bot pronosur-site pronosur-porte
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAINE {
 	encode gzip
-	basic_auth {
-		pronosur $HASH
-	}
 	# un formulaire venant d'un autre site est refusé
 	@autre_site {
 		method POST
@@ -118,7 +128,8 @@ $DOMAINE {
 		not header Origin https://$DOMAINE
 	}
 	respond @autre_site "Origine refusée." 403
-	reverse_proxy 127.0.0.1:8777 {
+	# porte.py (page de connexion) vérifie la session puis transmet au site
+	reverse_proxy 127.0.0.1:8778 {
 		# serveur_site.py n'accepte que localhost : la vérification de l'origine est faite juste au-dessus
 		header_up -Origin
 	}
@@ -132,7 +143,7 @@ ufw --force enable >/dev/null
 
 echo
 echo "✅ PronoSur IA tourne sur ce serveur."
-echo "   Site : https://$DOMAINE  (identifiant : pronosur, + ton mot de passe)"
+echo "   Site : https://$DOMAINE  (page de connexion : ton mot de passe)"
 echo "   Journal du bot : sudo tail -f $CIBLE/bot.log"
 echo "   État : systemctl status pronosur-bot pronosur-site"
 echo "   Aucun pari n'est sûr."
