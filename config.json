@@ -1,0 +1,36 @@
+{
+  "ligues": [
+    "E0",
+    "SP1",
+    "I1",
+    "D1",
+    "F1",
+    "T1",
+    "P1",
+    "N1",
+    "B1"
+  ],
+  "heure_publication": "11:00",
+  "heure_bilan": "09:30",
+  "maj_toutes_les_minutes": 60,
+  "minutes_avant_match_ia": 60,
+  "modele_ia": "claude-sonnet-5-5",
+  "seuil_value": 0.05,
+  "ligues_publiees": [
+    "F1"
+  ],
+  "ligues_modele": [
+    "E1",
+    "SP2",
+    "I2",
+    "D2",
+    "F2"
+  ],
+  "ligues_extra": [
+    "USA",
+    "BRA"
+  ],
+  "ligues_espn": [
+    "KSA"
+  ]
+}

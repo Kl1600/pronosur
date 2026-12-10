@@ -1,0 +1,254 @@
+"""
+Petit serveur pour le site web PronoSur IA (aucune installation nécessaire, Python 3.9+).
+
+- Affiche le site (dossier site/dist) sur http://localhost:8777
+- /api/etat     : renvoie les données du bot (etat.json), sans les identifiants Telegram
+- /api/prono    : enregistre un prono saisi sur le site dans pronos_site.json
+- /api/annuler  : demande le retrait d'un prono
+- /api/chat     : l'assistant (questions, avis), voir chat.py
+- /api/veille   : pronostics publiés sur Internet et compos, mis à jour en continu (voir veille.py)
+
+Le bot (bot.py) reste le moteur : il lit pronos_site.json à chaque tour de boucle
+et intègre ces pronos comme ceux envoyés par Telegram.
+Le serveur n'écoute que sur cet ordinateur (127.0.0.1) : il n'est pas visible sur Internet.
+"""
+import json
+import mimetypes
+import os
+import sys
+import threading
+import time
+import webbrowser
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import chat
+import veille as module_veille
+
+DOSSIER = os.path.dirname(os.path.abspath(__file__))
+F_ETAT = os.path.join(DOSSIER, "etat.json")
+F_CONFIG = os.path.join(DOSSIER, "config.json")
+F_PRONOS_SITE = os.path.join(DOSSIER, "pronos_site.json")
+SITE = os.path.join(DOSSIER, "site", "dist")
+PORT = int(os.environ.get("PORT_SITE", "8777"))
+VERROU = threading.Lock()
+VEILLE = None
+
+
+def log(*a):
+    print(datetime.now().strftime("%d/%m %H:%M:%S"), *a, flush=True)
+
+
+def lire_json(chemin, defaut):
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return defaut
+
+
+def ecrire_json(chemin, donnees):
+    tmp = chemin + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(donnees, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, chemin)
+
+
+def match_public(m):
+    m = dict(m)
+    m.pop("actu", None)  # titres d'actu : volumineux, pas affichés
+    # les clés de humains_detail sont des identifiants Telegram : on ne les envoie pas au navigateur
+    m["humains_detail"] = {str(i): v for i, v in enumerate((m.get("humains_detail") or {}).values())}
+    return m
+
+
+def etat_public():
+    etat = lire_json(F_ETAT, {})
+    cfg = lire_json(F_CONFIG, {})
+    age = None
+    if os.path.exists(F_ETAT):
+        age = int(time.time() - os.path.getmtime(F_ETAT))
+    return {
+        "a_venir": [match_public(m) for m in (etat.get("a_venir") or {}).values()],
+        "historique": [match_public(m) for m in etat.get("historique") or []],
+        "poids": etat.get("poids") or {"marche": 0.8, "humain": 0.15, "ia": 0.5, "presse": 0.05},
+        "derniere_maj": etat.get("derniere_maj"),
+        # le bot réécrit etat.json à chaque tour de boucle (~30 s) : s'il est récent, le bot tourne
+        "bot_actif": age is not None and age < 180,
+        "etat_modifie_il_y_a_s": age,
+        "seuil_value": cfg.get("seuil_value", 0.05),
+        "ligues": cfg.get("ligues", ["F1"]),
+        "en_attente_site": lire_json(F_PRONOS_SITE, []),
+        # matchs des compétitions hors modèle (coupes, Europe, autres championnats) : sans probabilités
+        "autres_matchs": VEILLE.extras_a_venir() if VEILLE else [],
+        "competitions": competitions_suivies(etat, cfg),
+        # entraînement : corrections apprises par type de pari, réussite des paris conseillés, avis du chat
+        "calibration": etat.get("calibration") or {},
+        "suivi_conseils": etat.get("suivi_conseils") or {},
+        "test_conseils": etat.get("test_conseils"),
+        "suivi_surs": etat.get("suivi_surs") or {},
+        "test_surs": etat.get("test_surs"),
+        "suivi_joueurs": etat.get("suivi_joueurs") or {},
+        "meta": etat.get("meta"),
+        "bilan_avis": chat.bilan_avis(DOSSIER, etat.get("historique") or []),
+    }
+
+
+def reglages_paris():
+    return lire_json(os.path.join(DOSSIER, "reglages_paris.json"), {})
+
+
+NOMS_FD = {"E0": "Premier League", "SP1": "Liga", "I1": "Serie A", "D1": "Bundesliga", "F1": "Ligue 1",
+           "T1": "Süper Lig (Turquie)", "P1": "Liga Portugal", "N1": "Eredivisie (Pays-Bas)", "B1": "Pro League (Belgique)"}
+
+
+def competitions_suivies(etat, cfg):
+    """Toutes les compétitions suivies, même sans match à venir (pour que le site les liste)."""
+    try:
+        import calendrier
+        sources = etat.get("sources_calendrier") or {}
+        out = []
+        for slug, info in calendrier.COMPETITIONS.items():
+            s = sources.get(info["nom"]) or {}
+            out.append({"nom": info["nom"], "type": info["type"], "jours": s.get("jours"),
+                        "ok": s.get("ok", True) if isinstance(s, dict) else True})
+        noms = {c["nom"] for c in out}
+        for code in cfg.get("ligues", []):
+            if NOMS_FD.get(code) and NOMS_FD[code] not in noms:
+                out.append({"nom": NOMS_FD[code], "type": "ligue", "jours": 10, "ok": True})
+        for nom in calendrier.NON_DISPONIBLES:
+            out.append({"nom": nom, "type": "coupe", "jours": None, "ok": False, "non_disponible": True})
+        return out
+    except Exception:
+        return []
+
+
+def trouver_match(id_match):
+    etat = lire_json(F_ETAT, {})
+    return next((m for m in (etat.get("a_venir") or {}).values() if m.get("id") == id_match), None)
+
+
+class Gestion(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def repondre(self, code, corps, type_="application/json; charset=utf-8"):
+        if isinstance(corps, (dict, list)):
+            corps = json.dumps(corps, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", type_)
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def do_GET(self):
+        chemin = self.path.split("?")[0]
+        if chemin == "/api/etat":
+            return self.repondre(200, etat_public())
+        if chemin == "/api/veille":
+            return self.repondre(200, VEILLE.public() if VEILLE else {"matchs": {}, "statut": "arrêtée"})
+        if chemin == "/":
+            chemin = "/index.html"
+        fichier = os.path.realpath(os.path.join(SITE, chemin.lstrip("/")))
+        if not fichier.startswith(os.path.realpath(SITE) + os.sep) or not os.path.isfile(fichier):
+            fichier = os.path.join(SITE, "index.html")
+        if not os.path.isfile(fichier):
+            return self.repondre(500, "Site introuvable : le dossier site/dist manque.".encode("utf-8"),
+                                 "text/plain; charset=utf-8")
+        with open(fichier, "rb") as f:
+            contenu = f.read()
+        self.repondre(200, contenu, mimetypes.guess_type(fichier)[0] or "application/octet-stream")
+
+    def do_POST(self):
+        # refuse les requêtes venant d'autres sites ouverts dans le navigateur
+        origine = self.headers.get("Origin")
+        if origine and not origine.startswith(("http://localhost:", "http://127.0.0.1:")):
+            return self.repondre(403, {"erreur": "Origine refusée."})
+        if self.path == "/api/chat":
+            try:
+                n = min(int(self.headers.get("Content-Length") or 0), 10000)
+                d = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                question = str(d.get("message") or "").strip()[:500]
+                nom = str(d.get("nom") or "").strip()[:30]
+            except Exception:
+                return self.repondre(400, {"erreur": "Demande invalide."})
+            try:
+                with VERROU:
+                    rep = chat.traiter(question, nom, lire_json(F_ETAT, {}), reglages_paris(), DOSSIER,
+                                       lire_json(F_CONFIG, {}))
+            except Exception as ex:
+                log("Chat : erreur", ex)
+                return self.repondre(500, {"erreur": "Le chat a eu un problème, réessaie."})
+            if rep.get("avis"):
+                log(f"Avis du chat : {nom} -> {rep['avis']['libelle']} ({rep['avis']['match']})")
+            rep.pop("avis", None)
+            return self.repondre(200, rep)
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 10000)
+            d = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            id_match = int(d.get("id"))
+            nom = str(d.get("nom") or "").strip()[:30]
+        except Exception:
+            return self.repondre(400, {"erreur": "Demande invalide."})
+        if not nom:
+            return self.repondre(400, {"erreur": "Indique ton prénom."})
+        m = trouver_match(id_match)
+        if not m:
+            return self.repondre(404, {"erreur": "Match introuvable ou déjà joué."})
+        try:
+            if datetime.fromisoformat(m["coup_envoi"]) <= datetime.now():
+                return self.repondre(400, {"erreur": "Trop tard, le match a commencé."})
+        except Exception:
+            pass
+        demande = {"id": id_match, "nom": nom, "quand": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+        if self.path == "/api/prono":
+            try:
+                issue = int(d.get("issue"))
+                conf = max(1, min(5, int(d.get("confiance", 3))))
+            except Exception:
+                return self.repondre(400, {"erreur": "Issue invalide."})
+            if issue not in (0, 1, 2):
+                return self.repondre(400, {"erreur": "Issue invalide (1, N ou 2)."})
+            demande.update({"action": "prono", "issue": issue, "confiance": conf})
+            texte = "Prono enregistré. Le bot l'intègre à son prochain tour (moins d'une minute s'il tourne)."
+        elif self.path == "/api/annuler":
+            demande["action"] = "annuler"
+            texte = "Demande de retrait enregistrée."
+        else:
+            return self.repondre(404, {"erreur": "Inconnu."})
+        with VERROU:
+            liste = lire_json(F_PRONOS_SITE, [])
+            # un seul prono en attente par personne et par match : le dernier compte
+            liste = [x for x in liste if not (x.get("id") == id_match and str(x.get("nom", "")).lower() == nom.lower())]
+            liste.append(demande)
+            ecrire_json(F_PRONOS_SITE, liste)
+        self.repondre(200, {"message": texte})
+
+
+def main():
+    global VEILLE
+    if not os.path.isdir(SITE):
+        sys.exit("Le dossier site/dist est introuvable.")
+    try:
+        serveur = ThreadingHTTPServer(("127.0.0.1", PORT), Gestion)
+    except OSError:
+        print(f"Le site semble déjà ouvert : http://localhost:{PORT}")
+        webbrowser.open(f"http://localhost:{PORT}")
+        return
+    url = f"http://localhost:{PORT}"
+    VEILLE = module_veille.Veille(DOSSIER, log=log)
+    if "--sans-veille" not in sys.argv:
+        VEILLE.demarrer()
+    print(f"🌐 Site PronoSur IA : {url}")
+    print("   Laisse cette fenêtre ouverte tant que tu utilises le site (Ctrl+C pour arrêter).")
+    if "--sans-navigateur" not in sys.argv:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        serveur.serve_forever()
+    except KeyboardInterrupt:
+        print("\nSite arrêté.")
+
+
+if __name__ == "__main__":
+    main()
