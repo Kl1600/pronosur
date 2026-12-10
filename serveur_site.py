@@ -62,6 +62,11 @@ def match_public(m):
     return m
 
 
+def limite_a_venir():
+    from datetime import timedelta
+    return (datetime.now() - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
+
+
 def etat_public():
     etat = lire_json(F_ETAT, {})
     cfg = lire_json(F_CONFIG, {})
@@ -69,7 +74,9 @@ def etat_public():
     if os.path.exists(F_ETAT):
         age = int(time.time() - os.path.getmtime(F_ETAT))
     return {
-        "a_venir": [match_public(m) for m in (etat.get("a_venir") or {}).values()],
+        # les matchs commencés depuis plus de 2 h ne sont plus « à venir » (le bot les garde pour les noter)
+        "a_venir": [match_public(m) for m in (etat.get("a_venir") or {}).values()
+                    if str(m.get("coup_envoi", "")) >= limite_a_venir()],
         "historique": [match_public(m) for m in etat.get("historique") or []],
         "poids": etat.get("poids") or {"marche": 0.8, "humain": 0.15, "ia": 0.5, "presse": 0.05},
         "derniere_maj": etat.get("derniere_maj"),
