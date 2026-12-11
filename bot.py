@@ -25,6 +25,8 @@ import actu
 import calendrier
 import confrontations
 import equipes
+import fiche
+import source_fdorg
 import joueurs
 import meta
 import moteur
@@ -210,6 +212,7 @@ F_REGLAGES = os.path.join(DOSSIER, "reglages_paris.json")
 F_META = os.path.join(DOSSIER, "meta_modele.json")
 META = {"modele": None, "fil": None}
 FORMES = {}  # forme des équipes de chaque championnat, à aujourd'hui
+STATS_EQ = {}  # championnat -> {équipe: derniers matchs, classement} (fiche de match)
 
 
 def charger_meta():
@@ -298,6 +301,10 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
             FORMES[lg] = meta.forme_actuelle(res)
         except Exception:
             pass
+        try:
+            STATS_EQ[lg] = fiche.stats_ligue(res, lg)
+        except Exception:
+            log("Fiche : statistiques impossibles pour", lg, traceback.format_exc().splitlines()[-1])
         n = len(res)
         if forcer_entrainement or lg not in MODELES or etat["n_resultats"].get(lg) != n:
             t0 = time.time()
@@ -397,6 +404,8 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
     if ll is not None and nouveaux != etat["poids"]:
         log(f"Nouveaux poids appris sur {n} matchs : {nouveaux}")
         etat["poids"] = nouveaux
+    for h in etat["historique"]:
+        h.pop("explications", None)  # inutile une fois le match joué (et volumineux)
     etat["derniere_maj"] = str(datetime.now())[:16]
     sauver_etat(etat)
 
@@ -442,6 +451,8 @@ def maj_coupes(etat, cfg):
         if c["type"] == "coupe":
             div = set(info.get("divisions", []))
             garder = bool((a and a[1] in div) or (b and b[1] in div))
+        elif c["type"] == "europe":
+            garder = bool(a or b)  # au moins un club d'un championnat suivi
         if not garder or k in deja_joues:
             ancien = etat["a_venir"].pop(k, None)
             continue
@@ -454,10 +465,20 @@ def maj_coupes(etat, cfg):
         pr = None
         if a and b:
             pr = moteur.predire_inter(MODELES[a[1]], a[1], a[0], MODELES[b[1]], b[1], b[0], neutre=c["neutre"])
+        elif a or b:
+            # une seule équipe connue : l'autre est un club de division inférieure (coupe nationale)
+            # ou d'un championnat non suivi (coupe d'Europe) ; on l'estime comme une équipe moyenne de ce niveau
+            connu, cote = (a, "dom") if a else (b, "ext")
+            if c["type"] == "coupe":
+                niv = min(moteur.NIVEAU_LIGUE.get(d, -0.5) for d in info.get("divisions", [connu[1]])) - 0.3
+            else:
+                niv = -0.45
+            pr = moteur.predire_inconnu(MODELES[connu[1]], connu[1], connu[0], cote, niv, neutre=c["neutre"])
+            m["equipe_estimee"] = c["ext"] if a else c["dom"]
         m["p_modele"] = pr[0] if pr else None
         m["buts_attendus"] = [round(pr[1], 2), round(pr[2], 2)] if pr else None
         m["equipes_modele"] = [a[0] if a else None, b[0] if b else None]
-        m["inter_ligues"] = bool(a and b and a[1] != b[1])
+        m["inter_ligues"] = bool(a and b and a[1] != b[1]) or bool(pr and not (a and b))
         m["tirs_attendus"] = moteur.tirs_attendus(TIRS.get(a[1]), a[0], b[0]) if (a and b and a[1] == b[1]) else None
         if a and b and FORMES.get(a[1]) and FORMES.get(b[1]):
             maintenant = pd.Timestamp(datetime.now())
@@ -484,9 +505,15 @@ def regler_coupes(etat):
     """Règle les matchs ESPN terminés (résultat à la fin du temps réglementaire)."""
     fini = str(datetime.now() - timedelta(hours=2, minutes=30))[:16]
     a_regler = {}
+    # championnats de football-data.co.uk : leurs résultats arrivent parfois plusieurs jours après le match ;
+    # au-delà de 36 h on prend le résultat ailleurs (ESPN ou football-data.org) pour ne pas perdre le match
+    tard = str(datetime.now() - timedelta(hours=36))[:16]
+    slug_de = {v.get("code"): s for s, v in calendrier.COMPETITIONS.items() if v.get("type") == "ligue" and v.get("code")}
     for k, m in etat["a_venir"].items():
         if k.startswith("ESPN:") and m["coup_envoi"] < fini:
             a_regler.setdefault((m.get("slug") or k[5:].split("|")[0], m["coup_envoi"][:10]), []).append(k)
+        elif not k.startswith("ESPN:") and m["coup_envoi"] < tard and slug_de.get(k.split("|")[0]):
+            a_regler.setdefault((slug_de[k.split("|")[0]], m["coup_envoi"][:10]), []).append(k)
     for (slug, jour), cles in a_regler.items():
         try:
             j = datetime.fromisoformat(jour)
@@ -496,6 +523,13 @@ def regler_coupes(etat):
         for k in cles:
             m = etat["a_venir"][k]
             r = res.get((m["dom"], m["ext"]))
+            if not r:  # noms différents selon la source (ESPN « Paris Saint-Germain », football-data.org « PSG »…)
+                noms_d = [m["dom"]] + list((m.get("noms_espn") or [])[:1]) + [(m.get("equipes_modele") or [None])[0]]
+                noms_e = [m["ext"]] + list((m.get("noms_espn") or [None, None])[1:2]) + [(m.get("equipes_modele") or [None, None])[1]]
+                for (d, e), v in res.items():
+                    if any(x and equipes.meme_equipe(x, d) for x in noms_d) and any(x and equipes.meme_equipe(x, e) for x in noms_e):
+                        r = v
+                        break
             if r:
                 m = etat["a_venir"].pop(k)
                 m["resultat"], m["score"] = r["resultat"], r["score"]
@@ -566,6 +600,30 @@ def recalculer(m, etat):
         m["joueurs_cles"] = paris.joueurs_cles(m, REGLAGES)
     except Exception:
         log("Joueurs clés : calcul impossible", traceback.format_exc())
+    try:
+        st = stats_match(m)
+        m["presentation"] = fiche.presentation(m, st)
+        for x in (m.get("paris_surs") or []) + (m.get("joueurs_cles") or []):
+            x["explication"] = fiche.explication(x, m, st)
+        # explication de tous les paris calculés (le site l'affiche quand on clique sur un pari)
+        m["explications"] = {x["cle"]: fiche.explication(x, m, st, fin=False) for x in paris.tous_les_paris(m, REGLAGES)}
+    except Exception:
+        log("Fiche de match : calcul impossible", traceback.format_exc())
+
+
+def stats_match(m):
+    """Statistiques des deux équipes (derniers matchs, classement) pour la fiche du match."""
+    out = {}
+    fd = equipes_fd(m)
+    code = m["cle"].split("|")[0]
+    for i, cote in enumerate(("dom", "ext")):
+        e = fd[i] if fd else None
+        if not e:
+            continue
+        lg = code if code in STATS_EQ and e in STATS_EQ[code] else DERNIER_MATCH.get(e, (None, None))[1]
+        if lg and e in STATS_EQ.get(lg, {}):
+            out[cote] = STATS_EQ[lg][e]
+    return out
 
 
 def detail_espn(m):
@@ -666,7 +724,7 @@ def analyser_absences(m, maintenant):
     noms_espn = m.get("noms_espn") or [m["dom"], m["ext"]]
     fd = equipes_fd(m)
     try:
-        co = joueurs.compo(m["slug"], m["espn_id"], 300 if proche else 2 * 3600)
+        co = joueurs.compo(m["slug"], m["espn_id"], 300 if proche else 2 * 3600) if m.get("espn_id") else {}
     except Exception:
         co = {}
     facteurs, absents, buteurs = [1.0, 1.0], {}, []
@@ -682,6 +740,13 @@ def analyser_absences(m, maintenant):
             cles = _chercher(e_espn, joueurs.leaders_ligue(slug)) or {}
         except Exception:
             cles = {}
+        if not cles and source_fdorg.disponible():
+            # ESPN injoignable (serveur bloqué) : buteurs et passeurs de football-data.org
+            try:
+                ld = source_fdorg.leaders(slug)
+                cles = ld.get(e_fd) or _chercher(e_espn, ld) or {}
+            except Exception:
+                cles = {}
         if not cles:
             continue
         compo_eq = _chercher(e_espn, co)
@@ -732,7 +797,7 @@ def maj_absences(etat, forcer=False):
             ke = datetime.fromisoformat(m["coup_envoi"])
         except Exception:
             continue
-        if m.get("espn_id") and m.get("slug") and timedelta(minutes=-10) < ke - maintenant <= timedelta(hours=26):
+        if (m.get("espn_id") or source_fdorg.disponible()) and timedelta(minutes=-10) < ke - maintenant <= timedelta(hours=26):
             cibles.append(m)
 
     def une(m):

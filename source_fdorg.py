@@ -52,9 +52,9 @@ def _attendre_tour(max_par_minute=8):
         time.sleep(60 - (maintenant - _APPELS[0]) + 0.5)
 
 
-def _appel(params, garde=600):
+def _appel(params, garde=600, chemin=None):
     """Un appel à l'API, gardé en mémoire `garde` secondes (respecte la limite de 10 appels/min)."""
-    url = API + "?" + urllib.parse.urlencode(params)
+    url = (chemin or API) + "?" + urllib.parse.urlencode(params)
     if url in _CACHE and time.time() - _CACHE[url][0] < garde:
         return _CACHE[url][1]
     req = urllib.request.Request(url, headers={"X-Auth-Token": cle(), "User-Agent": "PronoSur"})
@@ -137,4 +137,30 @@ def resultats(slug, debut, fin, infos):
         sh, sa = int(m["score"][0]), int(m["score"][1])
         r = 1 if m["statut"] == "AET" else 0 if sh > sa else 1 if sh == sa else 2
         out[(m["dom"], m["ext"])] = {"resultat": r, "score": [sh, sa]}
+    return out
+
+
+def leaders(slug):
+    """
+    Meilleurs buteurs et passeurs d'un championnat (offre gratuite : endpoint « scorers »), gardés 12 h :
+    {nom d'équipe: {joueur: {"buts", "passes", "matchs"}}}. Chaque équipe est rangée sous son nom complet,
+    son nom court et son nom football-data (« Paris SG »), pour la retrouver quelle que soit la source du match.
+    """
+    if slug not in CODES or not disponible():
+        return {}
+    import equipes
+    d = _appel({"limit": 200}, garde=12 * 3600,
+               chemin=f"https://api.football-data.org/v4/competitions/{CODES[slug]}/scorers")
+    out = {}
+    for x in d.get("scorers", []):
+        p, t = x.get("player") or {}, x.get("team") or {}
+        if not p.get("name") or not t.get("name"):
+            continue
+        st = {"buts": int(x.get("goals") or 0), "passes": int(x.get("assists") or 0),
+              "matchs": int(x.get("playedMatches") or 0)}
+        noms = {t.get("name"), t.get("shortName"), equipes.ALIAS_COURT.get(equipes.cle_courte(t["name"])),
+                equipes.ALIAS_COURT.get(equipes.cle_courte(t.get("shortName") or ""))}
+        for n in noms:
+            if n:
+                out.setdefault(n, {})[p["name"]] = st
     return out

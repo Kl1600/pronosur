@@ -54,9 +54,12 @@ def ecrire_json(chemin, donnees):
     os.replace(tmp, chemin)
 
 
-def match_public(m):
+def match_public(m, leger=False):
     m = dict(m)
     m.pop("actu", None)  # titres d'actu : volumineux, pas affichés
+    m.pop("actu_brut", None)
+    if leger:  # matchs terminés : pas besoin de l'explication de chaque pari
+        m.pop("explications", None)
     # les clés de humains_detail sont des identifiants Telegram : on ne les envoie pas au navigateur
     m["humains_detail"] = {str(i): v for i, v in enumerate((m.get("humains_detail") or {}).values())}
     return m
@@ -77,7 +80,7 @@ def etat_public():
         # les matchs commencés depuis plus de 2 h ne sont plus « à venir » (le bot les garde pour les noter)
         "a_venir": [match_public(m) for m in (etat.get("a_venir") or {}).values()
                     if str(m.get("coup_envoi", "")) >= limite_a_venir()],
-        "historique": [match_public(m) for m in etat.get("historique") or []],
+        "historique": [match_public(m, leger=True) for m in etat.get("historique") or []],
         "poids": etat.get("poids") or {"marche": 0.8, "humain": 0.15, "ia": 0.5, "presse": 0.05},
         "derniere_maj": etat.get("derniere_maj"),
         # le bot réécrit etat.json à chaque tour de boucle (~30 s) : s'il est récent, le bot tourne

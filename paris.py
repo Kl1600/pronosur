@@ -399,7 +399,10 @@ def entrainer(dossier, ligues, charger, historique, fichier, max_age_jours=7, fo
 
 # ------------------------------------------------------------------ tous les paris (comme le site) et les plus sûrs
 PART_1RE_MT = 0.45  # environ 45 % des buts sont marqués en 1re mi-temps
-SEUIL_SUR, PLAFOND_SUR = 0.65, 0.92  # au-dessus de 92 % le pari ne rapporte presque rien : on ne le propose pas
+SEUIL_SUR, PLAFOND_SUR = 0.65, 0.92
+TIRS_MINI = 24  # plus petite ligne de tirs jouable : 24,5 tirs dans le match
+SEUIL_TIRS = 0.72
+TROP_EVIDENTS = {"moins_4", "mt_plus_2e"}  # paris trop évidents ou peu joués : pas dans les paris sûrs  # on ne parle des tirs que si le pari est vraiment probable  # au-dessus de 92 % le pari ne rapporte presque rien : on ne le propose pas
 
 
 def _pois_liste(l, n=MAX):
@@ -485,7 +488,8 @@ def tous_les_paris(m, reglages=None):
     if ta:
         sd, se = ta
         base = int(round(sd + se))
-        for s in range(base - 8, base + 5, 2):
+        # seulement les lignes proposées par les bookmakers (24,5 tirs et plus) : en dessous, ça ne se joue pas
+        for s in [x for x in range(TIRS_MINI, 34, 2) if base - 8 <= x <= base + 6]:
             a(f"tirs_plus_{s}", "Tirs", "tirs", f"Plus de {s},5 tirs dans le match", _plus_de_tirs(sd + se, s + 0.5))
             a(f"tirs_moins_{s}", "Tirs", "tirs", f"Moins de {s},5 tirs dans le match", 1 - _plus_de_tirs(sd + se, s + 0.5))
         pz = _queue_normale(-abs(sd - se) / math.sqrt(2 * (sd + se)))
@@ -532,12 +536,37 @@ def paris_surs(m, reglages=None, seuil=SEUIL_SUR):
     """Les paris à 65 % ou plus (au plus un par question, le plus sûr), du plus sûr au moins sûr."""
     meilleurs = {}
     for x in tous_les_paris(m, reglages):
+        if x["groupe"] == "Tirs" and (x["p"] < max(seuil, SEUIL_TIRS) or x["cle"].startswith("tirs_moins")):
+            continue  # tirs : seulement « plus de 24,5 tirs » et au-dessus, et seulement si c'est très probable
+        if x["cle"] in TROP_EVIDENTS:
+            continue
         if seuil <= x["p"] <= PLAFOND_SUR and (x["question"] not in meilleurs or x["p"] > meilleurs[x["question"]]["p"]):
             meilleurs[x["question"]] = x
-    out = sorted(meilleurs.values(), key=lambda x: -x["p"])
+    # un seul pari par famille (résultat, nombre de buts, qui marque, premier but, tirs, joueur) :
+    # sinon tous les matchs affichent les mêmes paris (favori ne perd pas, favori marque, favori marque en 1er…)
+    par_famille = {}
+    for x in sorted(meilleurs.values(), key=lambda x: -x["p"]):
+        f = famille(x["question"])
+        if f not in par_famille:
+            par_famille[f] = x
+    out = sorted(par_famille.values(), key=lambda x: -x["p"])
     for x in out:
         x["p"], x["p_brut"] = round(x["p"], 4), round(x["p_brut"], 4)
     return out
+
+
+def famille(question):
+    if question in ("favori", "resultat"):
+        return "resultat"
+    if question in ("buts", "mt1", "mt2", "mt_compare"):
+        return "buts"
+    if question in ("btts", "buts_dom", "buts_ext"):
+        return "marque"
+    if question.startswith("tirs"):
+        return "tirs"
+    if question == "premier":
+        return "premier"
+    return "joueur"
 
 
 def joueurs_cles(m, reglages=None):

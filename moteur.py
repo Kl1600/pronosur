@@ -196,6 +196,28 @@ def predire_inter(m1, lg1, dom, m2, lg2, ext, neutre=False):
     return _grille(lh, la, m1["rho"]), lh, la
 
 
+def predire_inconnu(m, lg, equipe, cote, niveau_inconnu, neutre=False):
+    """
+    Match d'une équipe connue contre une équipe absente des données (club de division inférieure en coupe,
+    club d'un championnat non suivi en coupe d'Europe). L'équipe inconnue est jouée comme une équipe moyenne
+    d'un championnat de niveau `niveau_inconnu` (échelle NIVEAU_LIGUE). Estimation grossière.
+    cote : "dom" si l'équipe connue reçoit, "ext" sinon.
+    """
+    if equipe not in m["idx"]:
+        return None
+    i = m["idx"][equipe]
+    ecart = NIVEAU_LIGUE.get(lg, -0.5) - niveau_inconnu
+    home = 0.0 if neutre else m["home"]
+    d_moy = float(np.mean(m["def"]))
+    if cote == "dom":
+        lh = float(np.exp(m["att"][i] + d_moy + ecart + home))
+        la = float(np.exp(0.0 + m["def"][i] - ecart))
+    else:
+        lh = float(np.exp(0.0 + m["def"][i] - ecart + home))
+        la = float(np.exp(m["att"][i] + d_moy + ecart))
+    return _grille(lh, la, m["rho"]), lh, la
+
+
 def predire(m, dom, ext):
     if dom not in m["idx"] or ext not in m["idx"]:
         return None
