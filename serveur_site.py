@@ -70,6 +70,11 @@ def limite_a_venir():
     return (datetime.now() - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
 
 
+def dans_3_jours():
+    from datetime import timedelta
+    return (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d %H:%M")
+
+
 def etat_public():
     etat = lire_json(F_ETAT, {})
     cfg = lire_json(F_CONFIG, {})
@@ -78,7 +83,9 @@ def etat_public():
         age = int(time.time() - os.path.getmtime(F_ETAT))
     return {
         # les matchs commencés depuis plus de 2 h ne sont plus « à venir » (le bot les garde pour les noter)
-        "a_venir": [match_public(m) for m in (etat.get("a_venir") or {}).values()
+        # explication de chaque pari : seulement pour les matchs des 3 prochains jours (sinon la page est trop lourde)
+        "a_venir": [match_public(m, leger=str(m.get("coup_envoi", "")) > dans_3_jours())
+                    for m in (etat.get("a_venir") or {}).values()
                     if str(m.get("coup_envoi", "")) >= limite_a_venir()],
         "historique": [match_public(m, leger=True) for m in etat.get("historique") or []],
         "poids": etat.get("poids") or {"marche": 0.8, "humain": 0.15, "ia": 0.5, "presse": 0.05},
