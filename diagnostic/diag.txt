@@ -1,0 +1,366 @@
+== HISTORIQUE : 99 matchs (40 derniers)
+2026-12-03 01:30 | Brasileirão (Brésil) | Vasco da Gama | Vitória | 0
+2026-12-01 21:00 | Premier League | Coventry | Ipswich | 0
+2026-12-02 20:30 | Premier League | Chelsea | Crystal Palace | 0
+2026-12-02 20:30 | Premier League | Hull | Nott'm Forest | 1
+2026-12-02 20:30 | Premier League | Liverpool | Sunderland | 0
+2026-12-02 20:30 | Premier League | Man City | Leeds | 0
+2026-12-02 21:15 | Premier League | Aston Villa | Everton | 0
+2026-12-02 21:15 | Premier League | Bournemouth | Brighton | 1
+2026-12-02 21:15 | Premier League | Brentford | Arsenal | 1
+2026-12-02 21:15 | Premier League | Newcastle | Man United | 0
+2026-12-02 19:00 | Liga | Sociedad | Real Madrid | 2
+2026-12-02 21:30 | Liga | Barcelona | Ath Madrid | 0
+2026-12-03 15:40 | Saudi Pro League | Al Shabab | Al Ettifaq | 0
+2026-12-03 15:45 | Saudi Pro League | Al Taawoun | Abha | 0
+2026-12-03 21:00 | Premier League | Tottenham | Fulham | 1
+2026-12-04 21:00 | Liga | Alavés | Espanyol | 1
+2026-12-05 13:30 | Premier League | Chelsea | Liverpool | 0
+2026-12-05 16:00 | Premier League | Aston Villa | Crystal Palace | 1
+2026-12-05 16:00 | Premier League | Leeds United | Ipswich Town | 0
+2026-12-05 16:15 | Liga | Rayo Vallecano | Levante | 0
+2026-12-05 18:30 | Liga | Villarreal | Real Sociedad | 0
+2026-12-05 20:45 | Serie A | Napoli | Lecce | 2
+2026-12-05 15:30 | Bundesliga | RB Leipzig | Mainz | 2
+2026-12-06 14:00 | Liga | Osasuna | Elche | 0
+2026-12-06 18:30 | Liga | Getafe | Valencia | 2
+2026-12-06 16:30 | Liga Portugal | Rio Ave | Casa Pia | 1
+2026-12-05 21:30 | Liga Portugal | Braga | Arouca | 0
+2026-12-05 20:45 | Ligue 1 | Paris FC | Le Mans | 1
+2026-12-05 20:45 | Ligue 1 | Strasbourg | Lorient | 2
+2026-12-06 12:30 | Serie A | Genoa | Torino | 1
+2026-12-06 15:00 | Serie A | Lazio | Atalanta | 1
+2026-12-06 18:00 | Serie A | Juventus | Udinese | 0
+2026-12-06 15:00 | Premier League | Everton | Fulham | 1
+2026-12-06 17:15 | Ligue 1 | Stade Rennais | Brest | 0
+2026-12-06 20:45 | Ligue 1 | Marseille | Nice | 0
+2026-12-07 20:45 | Serie A | Fiorentina | Cagliari | 0
+2026-12-07 21:15 | Liga Portugal | Alverca | Moreirense | 0
+2026-12-08 18:45 | Ligue des champions | Villarreal | Sabah FK | 0
+2026-12-08 21:00 | Ligue des champions | Napoli | Club Brugge | 0
+2026-12-09 21:00 | Ligue des champions | Arsenal | Real Madrid | 2
+
+== HORS MODELE : 15
+ESPN:esp.copa_del_rey|2026-12-03|Atlético Paso|Sevilla | Coupe du Roi | Atlético Paso | Sevilla | [None, 'Sevilla']
+ESPN:tur.1|2026-12-07|Kasimpasa|Goztepe | Süper Lig (Turquie) | Kasimpasa | Goztepe | ['Kasimpasa', None]
+ESPN:fifa.friendly|2026-12-10|Peru|Panama | Matchs amicaux internationaux | Peru | Panama | [None, None]
+ESPN:uefa.europa.conf|2026-12-10|Lincoln Red Imps|FC Midtjylland | Ligue Conférence | Lincoln Red Imps | FC Midtjylland | [None, None]
+ESPN:ger.1|2026-12-11|HSV|Schalke | Bundesliga | HSV | Schalke | [None, 'Schalke 04']
+ESPN:fra.1|2026-12-12|PSG|Paris FC | Ligue 1 | PSG | Paris FC | [None, 'Paris FC']
+ESPN:esp.1|2026-12-13|Atleti|Valencia | Liga | Atleti | Valencia | [None, 'Valencia']
+ESPN:eng.1|2026-12-13|Sunderland|Nottingham | Premier League | Sunderland | Nottingham | ['Sunderland', None]
+ESPN:ned.1|2026-12-13|AZ|NEC | Eredivisie (Pays-Bas) | AZ | NEC | ['AZ Alkmaar', None]
+ESPN:por.1|2026-12-13|Porto|Amadora | Liga Portugal | Porto | Amadora | ['Porto', None]
+ESPN:ger.1|2026-12-19|Elversberg|HSV | Bundesliga | Elversberg | HSV | ['Elversberg', None]
+ESPN:ned.1|2026-12-20|NEC|Den Haag | Eredivisie (Pays-Bas) | NEC | Den Haag | [None, 'Den Haag']
+ESPN:eng.1|2026-12-20|Nottingham|Everton | Premier League | Nottingham | Everton | [None, 'Everton']
+ESPN:esp.1|2026-12-20|Celta|Atleti | Liga | Celta | Atleti | ['Celta', None]
+ESPN:por.1|2026-12-20|Amadora|Marítimo | Liga Portugal | Amadora | Marítimo | [None, 'Maritimo']
+
+== NON REGLES (commencés il y a plus de 3 h) : 116
+ESPN:ksa.1|2026-12-03|Al Hilal|Al Diriyah | Saudi Pro League | Al Hilal | Al Diriyah
+ESPN:ned.cup|2026-12-03|FC Emmen|FC Utrecht | Coupe des Pays-Bas | FC Emmen | FC Utrecht
+ESPN:esp.copa_del_rey|2026-12-03|Atlético Paso|Sevilla | Coupe du Roi | Atlético Paso | Sevilla
+ESPN:esp.copa_del_rey|2026-12-03|Real Ávila|Getafe | Coupe du Roi | Real Ávila | Getafe
+ESPN:ned.cup|2026-12-03|Roda JC Kerkrade|RKAV Volendam | Coupe des Pays-Bas | Roda JC Kerkrade | RKAV Volendam
+ESPN:esp.copa_del_rey|2026-12-03|Amorebieta|Osasuna | Coupe du Roi | Amorebieta | Osasuna
+ESPN:esp.copa_del_rey|2026-12-03|Coria|Málaga | Coupe du Roi | Coria | Málaga
+ESPN:esp.copa_del_rey|2026-12-03|Real Jaen CF|Valencia | Coupe du Roi | Real Jaen CF | Valencia
+ESPN:esp.copa_del_rey|2026-12-03|Real Zaragoza|Burgos | Coupe du Roi | Real Zaragoza | Burgos
+ESPN:ita.coppa_italia|2026-12-03|Juventus|Sassuolo | Coupe d'Italie | Juventus | Sassuolo
+ESPN:ned.cup|2026-12-03|Ajax Amsterdam|FC Den Bosch | Coupe des Pays-Bas | Ajax Amsterdam | FC Den Bosch
+ESPN:ksa.1|2026-12-04|Neom SC|Al Kholood | Saudi Pro League | Neom SC | Al Kholood
+ESPN:ksa.1|2026-12-04|Al Khaleej|Al Ittihad | Saudi Pro League | Al Khaleej | Al Ittihad
+ESPN:ksa.1|2026-12-04|Al Ahli|Al Faisaly | Saudi Pro League | Al Ahli | Al Faisaly
+ESPN:tur.1|2026-12-04|Galatasaray|Caykur Rizespor | Süper Lig (Turquie) | Galatasaray | Caykur Rizespor
+ESPN:ksa.1|2026-12-04|Al Nassr|Al Qadsiah | Saudi Pro League | Al Nassr | Al Qadsiah
+ESPN:ned.1|2026-12-04|Telstar|FC Groningen | Eredivisie (Pays-Bas) | Telstar | FC Groningen
+ESPN:ger.1|2026-12-04|Bayern Munich|SC Paderborn 07 | Bundesliga | Bayern Munich | SC Paderborn 07
+ESPN:ita.1|2026-12-04|Bologna|AS Roma | Serie A | Bologna | AS Roma
+ESPN:fra.1|2026-12-04|Toulouse|Paris Saint-Germain | Ligue 1 | Toulouse | Paris Saint-Germain
+ESPN:por.1|2026-12-04|Sporting CP|Maritimo | Liga Portugal | Sporting CP | Maritimo
+ESPN:tur.1|2026-12-05|Konyaspor|Gaziantep FK | Süper Lig (Turquie) | Konyaspor | Gaziantep FK
+ESPN:ksa.1|2026-12-05|Al Fayha|Al Fateh | Saudi Pro League | Al Fayha | Al Fateh
+ESPN:esp.1|2026-12-05|Racing Santander|Deportivo | Liga | Racing Santander | Deportivo
+ESPN:tur.1|2026-12-05|Amed SFK|Alanyaspor | Süper Lig (Turquie) | Amed SFK | Alanyaspor
+ESPN:ita.1|2026-12-05|Monza|Como | Serie A | Monza | Como
+ESPN:ger.1|2026-12-05|1. FC Union Berlin|Hamburg SV | Bundesliga | 1. FC Union Berlin | Hamburg SV
+ESPN:ger.1|2026-12-05|Bayer Leverkusen|Borussia Mönchengladbach | Bundesliga | Bayer Leverkusen | Borussia Mönchengladbach
+ESPN:ger.1|2026-12-05|FC Augsburg|FC Cologne | Bundesliga | FC Augsburg | FC Cologne
+ESPN:ger.1|2026-12-05|SC Freiburg|TSG Hoffenheim | Bundesliga | SC Freiburg | TSG Hoffenheim
+ESPN:ksa.1|2026-12-05|Al Riyadh|Al Hazem | Saudi Pro League | Al Riyadh | Al Hazem
+ESPN:eng.1|2026-12-05|AFC Bournemouth|Hull City | Premier League | AFC Bournemouth | Hull City
+ESPN:eng.1|2026-12-05|Manchester United|Coventry City | Premier League | Manchester United | Coventry City
+ESPN:por.1|2026-12-05|C.D. Nacional|Benfica | Liga Portugal | C.D. Nacional | Benfica
+ESPN:ned.1|2026-12-05|Willem II|Feyenoord Rotterdam | Eredivisie (Pays-Bas) | Willem II | Feyenoord Rotterdam
+ESPN:tur.1|2026-12-05|Istanbul Basaksehir|Fenerbahce | Süper Lig (Turquie) | Istanbul Basaksehir | Fenerbahce
+ESPN:fra.1|2026-12-05|Lille|AJ Auxerre | Ligue 1 | Lille | AJ Auxerre
+ESPN:ita.1|2026-12-05|Frosinone|Internazionale | Serie A | Frosinone | Internazionale
+ESPN:eng.fa|2026-12-05|Dover Athletic|Leicester City | FA Cup | Dover Athletic | Leicester City
+ESPN:eng.1|2026-12-05|Nottingham Forest|Brighton & Hove Albion | Premier League | Nottingham Forest | Brighton & Hove Albion
+ESPN:ger.1|2026-12-05|Eintracht Frankfurt|Werder Bremen | Bundesliga | Eintracht Frankfurt | Werder Bremen
+ESPN:ned.1|2026-12-05|Sparta Rotterdam|NEC Nijmegen | Eredivisie (Pays-Bas) | Sparta Rotterdam | NEC Nijmegen
+ESPN:por.1|2026-12-05|Santa Clara|FC Porto | Liga Portugal | Santa Clara | FC Porto
+ESPN:ned.1|2026-12-05|AZ Alkmaar|PSV Eindhoven | Eredivisie (Pays-Bas) | AZ Alkmaar | PSV Eindhoven
+ESPN:fra.1|2026-12-05|AS Monaco|Angers | Ligue 1 | AS Monaco | Angers
+ESPN:fra.1|2026-12-05|Lens|Le Havre AC | Ligue 1 | Lens | Le Havre AC
+ESPN:eng.1|2026-12-05|Brentford|Manchester City | Premier League | Brentford | Manchester City
+ESPN:esp.1|2026-12-05|Barcelona|Celta Vigo | Liga | Barcelona | Celta Vigo
+ESPN:ned.1|2026-12-05|Fortuna Sittard|PEC Zwolle | Eredivisie (Pays-Bas) | Fortuna Sittard | PEC Zwolle
+ESPN:tur.1|2026-12-06|Erzurum BB|Kocaelispor | Süper Lig (Turquie) | Erzurum BB | Kocaelispor
+ESPN:ned.1|2026-12-06|Heerenveen|SC Cambuur | Eredivisie (Pays-Bas) | Heerenveen | SC Cambuur
+ESPN:tur.1|2026-12-06|Besiktas|Samsunspor | Süper Lig (Turquie) | Besiktas | Samsunspor
+ESPN:tur.1|2026-12-06|Genclerbirligi|Eyupspor | Süper Lig (Turquie) | Genclerbirligi | Eyupspor
+ESPN:ned.1|2026-12-06|Ajax Amsterdam|FC Utrecht | Eredivisie (Pays-Bas) | Ajax Amsterdam | FC Utrecht
+ESPN:ned.1|2026-12-06|Go Ahead Eagles|FC Twente | Eredivisie (Pays-Bas) | Go Ahead Eagles | FC Twente
+ESPN:eng.1|2026-12-06|Newcastle United|Sunderland | Premier League | Newcastle United | Sunderland
+ESPN:fra.1|2026-12-06|Troyes|Lyon | Ligue 1 | Troyes | Lyon
+ESPN:ger.1|2026-12-06|Schalke 04|Borussia Dortmund | Bundesliga | Schalke 04 | Borussia Dortmund
+ESPN:esp.1|2026-12-06|Athletic Club|Real Madrid | Liga | Athletic Club | Real Madrid
+ESPN:por.1|2026-12-06|Estrela|Gil Vicente | Liga Portugal | Estrela | Gil Vicente
+ESPN:ned.1|2026-12-06|ADO Den Haag|Excelsior | Eredivisie (Pays-Bas) | ADO Den Haag | Excelsior
+ESPN:tur.1|2026-12-06|Trabzonspor|Çorum FK | Süper Lig (Turquie) | Trabzonspor | Çorum FK
+ESPN:eng.1|2026-12-06|Tottenham Hotspur|Arsenal | Premier League | Tottenham Hotspur | Arsenal
+ESPN:ger.1|2026-12-06|SV Elversberg|VfB Stuttgart | Bundesliga | SV Elversberg | VfB Stuttgart
+ESPN:usa.1|2026-12-06|Charlotte FC|FC Cincinnati | MLS (États-Unis) | Charlotte FC | FC Cincinnati
+ESPN:por.1|2026-12-06|Estoril|Vitória de Guimaraes | Liga Portugal | Estoril | Vitória de Guimaraes
+ESPN:bra.copa_do_brazil|2026-12-06|Grêmio|Palmeiras | Coupe du Brésil | Grêmio | Palmeiras
+ESPN:ita.1|2026-12-06|AC Milan|Parma | Serie A | AC Milan | Parma
+ESPN:esp.1|2026-12-06|Atlético Madrid|Real Betis | Liga | Atlético Madrid | Real Betis
+ESPN:por.1|2026-12-06|FC Famalicao|Académico de Viseu | Liga Portugal | FC Famalicao | Académico de Viseu
+ESPN:ksa.1|2026-12-07|Abha|Al Kholood | Saudi Pro League | Abha | Al Kholood
+ESPN:tur.1|2026-12-07|Kasimpasa|Goztepe | Süper Lig (Turquie) | Kasimpasa | Goztepe
+ESPN:ita.1|2026-12-07|Venezia|Sassuolo | Serie A | Venezia | Sassuolo
+ESPN:esp.1|2026-12-07|Sevilla|Málaga | Liga | Sevilla | Málaga
+ESPN:uefa.champions|2026-12-08|Viking FK|Feyenoord Rotterdam | Ligue des champions | Viking FK | Feyenoord Rotterdam
+ESPN:uefa.champions|2026-12-08|AEK Athens|Galatasaray | Ligue des champions | AEK Athens | Galatasaray
+ESPN:uefa.champions|2026-12-08|AS Roma|Sporting CP | Ligue des champions | AS Roma | Sporting CP
+ESPN:uefa.champions|2026-12-08|Aston Villa|Paris Saint-Germain | Ligue des champions | Aston Villa | Paris Saint-Germain
+ESPN:uefa.champions|2026-12-08|Barcelona|Manchester City | Ligue des champions | Barcelona | Manchester City
+ESPN:uefa.champions|2026-12-08|Bayern Munich|Slavia Prague | Ligue des champions | Bayern Munich | Slavia Prague
+ESPN:uefa.champions|2026-12-08|Manchester United|RB Leipzig | Ligue des champions | Manchester United | RB Leipzig
+ESPN:uefa.champions|2026-12-09|Real Betis|Como | Ligue des champions | Real Betis | Como
+ESPN:uefa.champions|2026-12-09|Slovan Bratislava|Shakhtar Donetsk | Ligue des champions | Slovan Bratislava | Shakhtar Donetsk
+ESPN:esp.1|2026-12-09|Rayo Vallecano|Athletic Club | Liga | Rayo Vallecano | Athletic Club
+ESPN:uefa.champions|2026-12-09|Borussia Dortmund|Internazionale | Ligue des champions | Borussia Dortmund | Internazionale
+ESPN:uefa.champions|2026-12-09|LASK Linz|Fenerbahce | Ligue des champions | LASK Linz | Fenerbahce
+ESPN:uefa.champions|2026-12-09|Lens|Bodo/Glimt | Ligue des champions | Lens | Bodo/Glimt
+ESPN:uefa.champions|2026-12-09|Liverpool|FC Porto | Ligue des champions | Liverpool | FC Porto
+ESPN:uefa.champions|2026-12-09|PSV Eindhoven|Atlético Madrid | Ligue des champions | PSV Eindhoven | Atlético Madrid
+ESPN:uefa.champions|2026-12-09|VfB Stuttgart|Lille | Ligue des champions | VfB Stuttgart | Lille
+ESPN:fifa.friendly|2026-12-10|Peru|Panama | Matchs amicaux internationaux | Peru | Panama
+ESPN:ksa.1|2026-12-10|Abha|Al Riyadh | Saudi Pro League | Abha | Al Riyadh
+ESPN:ksa.1|2026-12-10|Al Faisaly|Al Khaleej | Saudi Pro League | Al Faisaly | Al Khaleej
+ESPN:uefa.europa.conf|2026-12-10|Kairat Almaty|Universitatea Craiova | Ligue Conférence | Kairat Almaty | Universitatea Craiova
+ESPN:ksa.1|2026-12-10|Al Diriyah|Al Fayha | Saudi Pro League | Al Diriyah | Al Fayha
+ESPN:uefa.europa|2026-12-10|Anderlecht|TSG Hoffenheim | Ligue Europa | Anderlecht | TSG Hoffenheim
+ESPN:uefa.europa|2026-12-10|Ararat-Armenia|NEC Nijmegen | Ligue Europa | Ararat-Armenia | NEC Nijmegen
+ESPN:uefa.europa|2026-12-10|AZ Alkmaar|SK Sturm Graz | Ligue Europa | AZ Alkmaar | SK Sturm Graz
+ESPN:uefa.europa|2026-12-10|Hapoel Be'er|Juventus | Ligue Europa | Hapoel Be'er | Juventus
+ESPN:uefa.europa|2026-12-10|Jagiellonia Bialystok|Crystal Palace | Ligue Europa | Jagiellonia Bialystok | Crystal Palace
+ESPN:uefa.europa|2026-12-10|Marseille|Celta Vigo | Ligue Europa | Marseille | Celta Vigo
+ESPN:uefa.europa|2026-12-10|NK Celje|Olympiacos | Ligue Europa | NK Celje | Olympiacos
+ESPN:uefa.europa|2026-12-10|Omonia Nicosia|Celtic | Ligue Europa | Omonia Nicosia | Celtic
+ESPN:uefa.europa|2026-12-10|Stade Rennais|Dinamo Zagreb | Ligue Europa | Stade Rennais | Dinamo Zagreb
+ESPN:uefa.europa.conf|2026-12-10|F.C. København|FC Lugano | Ligue Conférence | F.C. København | FC Lugano
+ESPN:uefa.europa.conf|2026-12-10|Getafe|Inter D'Escaldes | Ligue Conférence | Getafe | Inter D'Escaldes
+ESPN:uefa.europa.conf|2026-12-10|Iberia 1999|Red Star Belgrade | Ligue Conférence | Iberia 1999 | Red Star Belgrade
+ESPN:uefa.europa.conf|2026-12-10|KuPS Kuopio|CSKA Sofia | Ligue Conférence | KuPS Kuopio | CSKA Sofia
+ESPN:uefa.europa.conf|2026-12-10|Lincoln Red Imps|FC Midtjylland | Ligue Conférence | Lincoln Red Imps | FC Midtjylland
+ESPN:uefa.europa.conf|2026-12-10|Riga FC|Atalanta | Ligue Conférence | Riga FC | Atalanta
+ESPN:uefa.europa.conf|2026-12-10|SC Freiburg|Panathinaikos | Ligue Conférence | SC Freiburg | Panathinaikos
+ESPN:uefa.europa.conf|2026-12-10|SK Brann|Braga | Ligue Conférence | SK Brann | Braga
+ESPN:uefa.europa.conf|2026-12-10|Trabzonspor|Jablonec | Ligue Conférence | Trabzonspor | Jablonec
+ESPN:usa.1|2026-12-06|New England Revolution|Columbus Crew | MLS (États-Unis) | New England Revolution | Columbus Crew
+ESPN:usa.1|2026-12-06|FC Dallas|St. Louis CITY SC | MLS (États-Unis) | FC Dallas | St. Louis CITY SC
+ESPN:usa.1|2026-12-07|Vancouver Whitecaps|San Jose Earthquakes | MLS (États-Unis) | Vancouver Whitecaps | San Jose Earthquakes
+
+== EQUIPES football-data.org
+PL | Arsenal FC | Arsenal | ARS
+PL | Aston Villa FC | Aston Villa | AVL
+PL | Chelsea FC | Chelsea | CHE
+PL | Everton FC | Everton | EVE
+PL | Fulham FC | Fulham | FUL
+PL | Liverpool FC | Liverpool | LIV
+PL | Manchester City FC | Man City | MCI
+PL | Manchester United FC | Man United | MUN
+PL | Newcastle United FC | Newcastle | NEW
+PL | Sunderland AFC | Sunderland | SUN
+PL | Tottenham Hotspur FC | Tottenham | TOT
+PL | Hull City AFC | Hull City | HUL
+PL | Leeds United FC | Leeds United | LEE
+PL | Ipswich Town FC | Ipswich Town | IPS
+PL | Nottingham Forest FC | Nottingham | NOT
+PL | Crystal Palace FC | Crystal Palace | CRY
+PL | Brighton & Hove Albion FC | Brighton Hove | BHA
+PL | Brentford FC | Brentford | BRE
+PL | AFC Bournemouth | Bournemouth | BOU
+PL | Coventry City FC | Coventry City | COV
+PD | Athletic Club | Athletic | ATH
+PD | Club Atlético de Madrid | Atleti | ATL
+PD | CA Osasuna | Osasuna | OSA
+PD | RCD Espanyol de Barcelona | Espanyol | ESP
+PD | FC Barcelona | Barça | FCB
+PD | Getafe CF | Getafe | GET
+PD | Málaga CF | Málaga | MAL
+PD | Real Madrid CF | Real Madrid | RMA
+PD | Rayo Vallecano de Madrid | Rayo Vallecano | RAY
+PD | Levante UD | Levante | LEV
+PD | Real Betis Balompié | Real Betis | BET
+PD | Real Sociedad de Fútbol | Real Sociedad | RSO
+PD | Villarreal CF | Villarreal | VIL
+PD | Valencia CF | Valencia | VAL
+PD | Deportivo Alavés | Alavés | ALA
+PD | Elche CF | Elche | ELC
+PD | RC Celta de Vigo | Celta | CEL
+PD | Sevilla FC | Sevilla FC | SEV
+PD | RC Deportivo La Coruña | Deportivo | DEP
+PD | Real Racing Club de Santander | Santander | SAN
+SA | AC Milan | Milan | MIL
+SA | ACF Fiorentina | Fiorentina | FIO
+SA | AS Roma | Roma | ROM
+SA | Atalanta BC | Atalanta | ATA
+SA | Bologna FC 1909 | Bologna | BOL
+SA | Cagliari Calcio | Cagliari | CAG
+SA | Genoa CFC | Genoa | GEN
+SA | FC Internazionale Milano | Inter | INT
+SA | Juventus FC | Juventus | JUV
+SA | SS Lazio | Lazio | LAZ
+SA | Parma Calcio 1913 | Parma | PAR
+SA | SSC Napoli | Napoli | NAP
+SA | Udinese Calcio | Udinese | UDI
+SA | Venezia FC | Venezia FC | VEN
+SA | Frosinone Calcio | Frosinone | FRO
+SA | US Sassuolo Calcio | Sassuolo | SAS
+SA | Torino FC | Torino | TOR
+SA | US Lecce | Lecce | USL
+SA | AC Monza | Monza | MON
+SA | Como 1907 | Como 1907 | COM
+BL1 | 1. FC Köln | 1. FC Köln | KOE
+BL1 | TSG 1899 Hoffenheim | Hoffenheim | TSG
+BL1 | Bayer 04 Leverkusen | Leverkusen | B04
+BL1 | Borussia Dortmund | Dortmund | BVB
+BL1 | FC Bayern München | Bayern | FCB
+BL1 | FC Schalke 04 | Schalke | S04
+BL1 | Hamburger SV | HSV | HSV
+BL1 | VfB Stuttgart | Stuttgart | VFB
+BL1 | SV Werder Bremen | Bremen | SVW
+BL1 | 1. FSV Mainz 05 | Mainz | M05
+BL1 | FC Augsburg | Augsburg | FCA
+BL1 | SC Freiburg | Freiburg | SCF
+BL1 | Borussia Mönchengladbach | M'gladbach | BMG
+BL1 | Eintracht Frankfurt | Frankfurt | SGE
+BL1 | 1. FC Union Berlin | Union Berlin | UNB
+BL1 | SC Paderborn 07 | SC Paderborn | SCP
+BL1 | SV 07 Elversberg | Elversberg | ELV
+BL1 | RB Leipzig | RB Leipzig | RBL
+FL1 | Toulouse FC | Toulouse | TOU
+FL1 | Stade Brestois 29 | Brest | BRE
+FL1 | Olympique de Marseille | Marseille | MAR
+FL1 | AJ Auxerre | Auxerre | AJA
+FL1 | Lille OSC | Lille | LIL
+FL1 | OGC Nice | Nice | NIC
+FL1 | Olympique Lyonnais | Olympique Lyon | LYO
+FL1 | Paris Saint-Germain FC | PSG | PSG
+FL1 | FC Lorient | Lorient | FCL
+FL1 | Stade Rennais FC 1901 | Stade Rennais | REN
+FL1 | ES Troyes AC | Troyes | ETR
+FL1 | Angers SCO | Angers SCO | ANG
+FL1 | Le Havre AC | Le Havre | HAC
+FL1 | Le Mans FC | Le Mans | LMF
+FL1 | Racing Club de Lens | RC Lens | RCL
+FL1 | AS Monaco FC | Monaco | ASM
+FL1 | RC Strasbourg Alsace | Strasbourg | RC 
+FL1 | Paris FC | Paris FC | PFC
+PPL | Rio Ave FC | Rio Ave | RIO
+PPL | Sporting Clube de Portugal | Sporting CP | SPO
+PPL | FC Porto | Porto | FCP
+PPL | GD Estoril Praia | Estoril Praia | EST
+PPL | Moreirense FC | Moreirense | MOR
+PPL | FC Arouca | Arouca | FCA
+PPL | Sport Lisboa e Benfica | SL Benfica | BEN
+PPL | Académico de Viseu FC | Acad. Viseu | ACV
+PPL | CD Nacional | CD Nacional | CDN
+PPL | CD Santa Clara | Santa Clara | CD 
+PPL | FC Famalicão | Famalicão | FAM
+PPL | Gil Vicente FC | Gil Vicente | GIL
+PPL | Vitória SC | Vitória SC | GUI
+PPL | CS Marítimo | Marítimo | CSM
+PPL | Sporting Clube de Braga | Braga | SCB
+PPL | Casa Pia AC | Casa Pia | CAS
+PPL | FC Alverca | Alverca | ALV
+PPL | CF Estrela da Amadora | Amadora | AMA
+DED | FC Twente '65 | Twente | TWE
+DED | SBV Excelsior | Excelsior | EXC
+DED | Willem II Tilburg | Willem II | WII
+DED | SC Heerenveen | Heerenveen | HEE
+DED | PSV | PSV | PSV
+DED | Feyenoord Rotterdam | Feyenoord | FEY
+DED | FC Utrecht | Utrecht | UTR
+DED | FC Groningen | Groningen | GRO
+DED | AFC Ajax | Ajax | AJA
+DED | ADO Den Haag | Den Haag | ADO
+DED | AZ | AZ | AZ
+DED | PEC Zwolle | Zwolle | ZWO
+DED | Go Ahead Eagles | Go Ahead | GOA
+DED | SC Cambuur-Leeuwarden | Cambuur | CAM
+DED | Telstar 1963 | Telstar | TEL
+DED | NEC | NEC | NEC
+DED | Fortuna Sittard | Sittard | SIT
+DED | Sparta Rotterdam | Sparta | SPA
+CL | Borussia Dortmund | Dortmund | BVB
+CL | FC Bayern München | Bayern | FCB
+CL | VfB Stuttgart | Stuttgart | VFB
+CL | Arsenal FC | Arsenal | ARS
+CL | Aston Villa FC | Aston Villa | AVL
+CL | Liverpool FC | Liverpool | LIV
+CL | Manchester City FC | Man City | MCI
+CL | Manchester United FC | Man United | MUN
+CL | Club Atlético de Madrid | Atleti | ATL
+CL | FC Barcelona | Barça | FCB
+CL | Real Madrid CF | Real Madrid | RMA
+CL | Real Betis Balompié | Real Betis | BET
+CL | Villarreal CF | Villarreal | VIL
+CL | AS Roma | Roma | ROM
+CL | FC Internazionale Milano | Inter | INT
+CL | SSC Napoli | Napoli | NAP
+CL | Sporting Clube de Portugal | Sporting CP | SPO
+CL | FC Porto | Porto | FCP
+CL | Lille OSC | Lille | LIL
+CL | Paris Saint-Germain FC | PSG | PSG
+CL | Racing Club de Lens | RC Lens | RCL
+CL | Galatasaray SK | Galatasaray | GAL
+CL | Fenerbahçe SK | Fenerbahçe | FEN
+CL | PSV | PSV | PSV
+CL | Feyenoord Rotterdam | Feyenoord | FEY
+CL | RB Leipzig | RB Leipzig | RBL
+CL | Club Brugge KV | Club Brugge | BRU
+CL | SK Slavia Praha | Slavia Praha | SLP
+CL | FK Shakhtar Donetsk | Shaktar | SHD
+CL | PAE AEK | PAE AEK | AEK
+CL | LASK Linz | LASK | LIN
+CL | Viking FK | Viking | VIK
+CL | FK Bodø/Glimt | Bodø/Glimt | FK
+CL | Como 1907 | Como 1907 | COM
+CL | ŠK Slovan Bratislava | Sl. Bratislava | SBA
+CL | Sabah FK | Sabah FK | SAB
+
+== EQUIPES CSV football-data.co.uk (saison en cours)
+E0 (E0_2627.csv): Arsenal; Aston Villa; Bournemouth; Brentford; Brighton; Chelsea; Coventry; Crystal Palace; Everton; Fulham; Hull; Ipswich; Leeds; Liverpool; Man City; Man United; Newcastle; Nott'm Forest; Sunderland; Tottenham
+E1 (E1_2627.csv): Birmingham; Blackburn; Bolton; Bristol City; Burnley; Cardiff; Charlton; Derby; Lincoln; Middlesbrough; Millwall; Norwich; Portsmouth; Preston; QPR; Sheffield United; Southampton; Stoke; Swansea; Watford; West Brom; West Ham; Wolves; Wrexham
+SP1 (SP1_2627.csv): Alaves; Ath Bilbao; Ath Madrid; Barcelona; Betis; Celta; Elche; Espanol; Getafe; La Coruna; Levante; Malaga; Osasuna; Real Madrid; Santander; Sevilla; Sociedad; Valencia; Vallecano; Villarreal
+SP2 (SP2_2627.csv): Albacete; Almeria; Andorra; Burgos; Cadiz; Castellon; Celta B; Ceuta; Cordoba; Eibar; Eldense; Girona; Granada; Las Palmas; Leganes; Mallorca; Oviedo; Sabadell; Sociedad B; Sp Gijon; Tenerife; Valladolid
+I1 (I1_2627.csv): Atalanta; Bologna; Cagliari; Como; Fiorentina; Frosinone; Genoa; Inter; Juventus; Lazio; Lecce; Milan; Monza; Napoli; Parma; Roma; Sassuolo; Torino; Udinese; Venezia
+I2 (I2_2627.csv): Arezzo; Ascoli; Avellino; Benevento; Carrarese; Catanzaro; Cesena; Cremonese; Empoli; Juve Stabia; Mantova; Modena; Padova; Palermo; Pisa; Sampdoria; Sudtirol; Verona; Vicenza; Virtus Entella
+D1 (D1_2627.csv): Augsburg; Bayern Munich; Dortmund; Ein Frankfurt; Elversberg; FC Koln; Freiburg; Hamburg; Hoffenheim; Leverkusen; M'gladbach; Mainz; Paderborn; RB Leipzig; Schalke 04; Stuttgart; Union Berlin; Werder Bremen
+D2 (D2_2627.csv): Bielefeld; Bochum; Braunschweig; Cottbus; Darmstadt; Dresden; Greuther Furth; Hannover; Heidenheim; Hertha; Holstein Kiel; Kaiserslautern; Karlsruhe; Magdeburg; Nurnberg; Osnabruck; St Pauli; Wolfsburg
+F1 (F1_2627.csv): Angers; Auxerre; Brest; Le Havre; Le Mans; Lens; Lille; Lorient; Lyon; Marseille; Monaco; Nice; Paris FC; Paris SG; Rennes; Strasbourg; Toulouse; Troyes
+F2 (F2_2627.csv): Annecy; Boulogne; Clermont; Dijon; Dunkerque; Grenoble; Guingamp; Laval; Metz; Montpellier; Nancy; Nantes; Pau FC; Red Star; Reims; Rodez; Sochaux; St Etienne
+T1 (T1_2627.csv): Alanyaspor; Amedspor; Besiktas; Buyuksehyr; Corum; Erzurumspor; Eyupspor; Fenerbahce; Galatasaray; Gaziantep; Genclerbirligi; Goztep; Kasimpasa; Kocaelispor; Konyaspor; Rizespor; Samsunspor; Trabzonspor
+P1 (P1_2627.csv): Academico Viseu; Alverca; Arouca; Benfica; Casa Pia; Estoril; Estrela; Famalicao; Gil Vicente; Guimaraes; Maritimo; Moreirense; Nacional; Porto; Rio Ave; Santa Clara; Sp Braga; Sp Lisbon
+N1 (N1_2627.csv): AZ Alkmaar; Ajax; Cambuur; Den Haag; Excelsior; Feyenoord; For Sittard; Go Ahead Eagles; Groningen; Heerenveen; Nijmegen; PSV Eindhoven; Sparta Rotterdam; Telstar; Twente; Utrecht; Willem II; Zwolle
+B1 (B1_2627.csv): Anderlecht; Antwerp; Beveren; Cercle Brugge; Charleroi; Club Brugge; Genk; Gent; Kortrijk; Lommel SK; Mechelen; Oud-Heverlee Leuven; RAAL La Louviere; St Truiden; St. Gilloise; Standard; Waregem; Westerlo
+
+== TEST thesportsdb
+https://www.thesportsdb.com/api/v1/json/123/eventsnextleague.php?id=4484 -> 200 : {"events":[{"idEvent":"2635023","idAPIfootball":"1653662","strTimestamp":"2026-12-18T17:00:00","strEvent":"Nice vs Toulouse","strEventAlternate":"Toulouse @ Nice","strFilename":"Coupe de France 2026-12-18 Nice vs Toulouse","strSport":"Soccer","idLeague":"4484","strLeague":"Coupe de France","strLeagu
+https://www.thesportsdb.com/api/v1/json/123/eventsnextleague.php?id=4481 -> 200 : {"events":[{"idEvent":"2594852","idAPIfootball":"1636290","strTimestamp":"2027-01-21T17:45:00","strEvent":"Lillestrøm vs Bournemouth","strEventAlternate":"Bournemouth @ Lillestrøm","strFilename":"UEFA Europa League 2027-01-21 Lillestrøm vs Bournemouth","strSport":"Soccer","idLeague":"4481","strLeagu
