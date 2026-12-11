@@ -27,6 +27,7 @@ import confrontations
 import equipes
 import fiche
 import source_fdorg
+import source_oddsapi
 import joueurs
 import meta
 import moteur
@@ -372,6 +373,10 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
         maj_coupes(etat, cfg)
     except Exception:
         log("Coupes : erreur", traceback.format_exc())
+    try:
+        maj_betclic(etat, cfg)
+    except Exception:
+        log("Cotes Betclic : erreur", traceback.format_exc())
     limite = str(datetime.now() - timedelta(days=10))[:16]
     for k in [k for k, m in etat["a_venir"].items() if m["coup_envoi"] < limite]:
         etat["a_venir"].pop(k)
@@ -411,6 +416,57 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
 
 
 CALENDRIER = {"ts": 0, "matchs": []}
+
+
+def slug_du_match(m):
+    if m.get("slug"):
+        return m["slug"]
+    code = m["cle"].split("|")[0]
+    return next((s for s, v in calendrier.COMPETITIONS.items() if v.get("type") == "ligue" and v.get("code") == code), None)
+
+
+def maj_betclic(etat, cfg):
+    """Cotes Betclic (The Odds API) des matchs des 48 h à venir ; elles servent aussi de cotes du marché
+    quand le match n'en a pas d'autres (coupes, Europa…)."""
+    if not source_oddsapi.disponible():
+        return
+    maintenant = datetime.now()
+    proches = [m for m in etat["a_venir"].values()
+               if maintenant.strftime("%Y-%m-%d %H:%M") < m["coup_envoi"] <= (maintenant + timedelta(hours=48)).strftime("%Y-%m-%d %H:%M")]
+    actifs = sorted({s for s in (slug_du_match(m) for m in proches) if s in source_oddsapi.SPORTS})
+    cotes = source_oddsapi.cotes_betclic(actifs, heures=float(cfg.get("oddsapi_heures", 48)))
+    n = 0
+    for m in proches:
+        lst = cotes.get(slug_du_match(m)) or []
+        noms_d = [m["dom"], (m.get("noms_espn") or [None])[0], (m.get("equipes_modele") or [None])[0]]
+        noms_e = [m["ext"], (m.get("noms_espn") or [None, None])[1], (m.get("equipes_modele") or [None, None])[1]]
+        x = next((x for x in lst if any(a and equipes.meme_equipe(a, x["dom"]) for a in noms_d)
+                  and any(b and equipes.meme_equipe(b, x["ext"]) for b in noms_e)), None)
+        if not x:
+            continue
+        m["cotes_betclic"] = {"1n2": x["1n2"], "buts": x["buts"], "maj": x.get("maj")}
+        n += 1
+        if x["1n2"] and not m.get("p_marche"):
+            inv = [1 / c for c in x["1n2"]]
+            m["p_marche"] = [v / sum(inv) for v in inv]
+            m["cotes"] = x["1n2"]
+            m["hors_modele"] = False
+        recalculer(m, etat)
+    etat["oddsapi"] = dict(source_oddsapi.ETAT)
+    log(f"Cotes Betclic : {n} matchs sur {len(proches)} dans les 48 h (crédits restants : {source_oddsapi.ETAT.get('restant')})")
+
+
+def cote_betclic(cle, m):
+    """Cote Betclic d'un pari, s'il y en a une (1N2 et plus/moins de buts)."""
+    cb = m.get("cotes_betclic") or {}
+    c = cb.get("1n2")
+    if c and cle in ("v_dom", "nul", "v_ext"):
+        return c[("v_dom", "nul", "v_ext").index(cle)]
+    if cle.startswith(("plus_", "moins_")):
+        paire = (cb.get("buts") or {}).get(f"{cle.split('_')[1]}.5")
+        if paire:
+            return paire[0 if cle.startswith("plus_") else 1]
+    return None
 
 
 def maj_coupes(etat, cfg):
@@ -509,7 +565,10 @@ def regler_coupes(etat):
     # au-delà de 36 h on prend le résultat ailleurs (ESPN ou football-data.org) pour ne pas perdre le match
     tard = str(datetime.now() - timedelta(hours=36))[:16]
     slug_de = {v.get("code"): s for s, v in calendrier.COMPETITIONS.items() if v.get("type") == "ligue" and v.get("code")}
+    trop_vieux = str(datetime.now() - timedelta(days=3, hours=12))[:16]  # au-delà, plus aucune source ne répond
     for k, m in etat["a_venir"].items():
+        if m["coup_envoi"] < trop_vieux:
+            continue
         if k.startswith("ESPN:") and m["coup_envoi"] < fini:
             a_regler.setdefault((m.get("slug") or k[5:].split("|")[0], m["coup_envoi"][:10]), []).append(k)
         elif not k.startswith("ESPN:") and m["coup_envoi"] < tard and slug_de.get(k.split("|")[0]):
@@ -605,8 +664,15 @@ def recalculer(m, etat):
         m["presentation"] = fiche.presentation(m, st)
         for x in (m.get("paris_surs") or []) + (m.get("joueurs_cles") or []):
             x["explication"] = fiche.explication(x, m, st)
+            x["cote_betclic"] = cote_betclic(x["cle"], m)
+            if x["cote_betclic"]:
+                x["explication"] += f" Cote Betclic : {x['cote_betclic']:.2f}."
         # explication de tous les paris calculés (le site l'affiche quand on clique sur un pari)
-        m["explications"] = {x["cle"]: fiche.explication(x, m, st, fin=False) for x in paris.tous_les_paris(m, REGLAGES)}
+        m["explications"] = {}
+        for x in paris.tous_les_paris(m, REGLAGES):
+            t = fiche.explication(x, m, st, fin=False)
+            c = cote_betclic(x["cle"], m)
+            m["explications"][x["cle"]] = t + (f" Cote Betclic : {c:.2f}." if c else "")
     except Exception:
         log("Fiche de match : calcul impossible", traceback.format_exc())
 

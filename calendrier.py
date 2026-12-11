@@ -6,6 +6,7 @@ Le bot y ajoute ses probabilités (voir bot.maj_coupes et moteur.predire_inter).
 Remarque : l'API refuse les plages de dates ; on interroge donc jour par jour (en parallèle).
 """
 import source_fdorg
+import source_oddsapi
 import csv
 import json
 import os
@@ -223,6 +224,21 @@ def tous_les_matchs(jours=None, slugs=None):
                                      "n": sum(1 for m in secours if m["slug"] == s)}
         except Exception as ex:
             print("football-data.org indisponible :", ex, flush=True)
+    # compétitions que football-data.org gratuit n'a pas (coupes, Europa, Conférence, Turquie, Belgique) :
+    # calendrier de The Odds API (gratuit, sans crédit)
+    reste = [s for s in bloques if s not in source_fdorg.CODES or not source_fdorg.disponible()]
+    if reste and source_oddsapi.disponible():
+        try:
+            secours = source_oddsapi.matchs_a_venir(reste, COMPETITIONS)
+            for m in secours:
+                if m["cle"] not in vus:
+                    vus.add(m["cle"]); tout.append(m)
+            for s in {m["slug"] for m in secours}:
+                nom = COMPETITIONS[s]["nom"]
+                etat_sources[nom] = {**etat_sources.get(nom, {}), "ok": True, "source": "The Odds API",
+                                     "n": sum(1 for m in secours if m["slug"] == s)}
+        except Exception as ex:
+            print("The Odds API indisponible :", ex, flush=True)
     return sorted(tout, key=lambda m: m["coup_envoi"])
 
 
@@ -240,12 +256,19 @@ def resultats(slug, debut, fin):
     jours = [(slug, debut + timedelta(days=i)) for i in range((fin - debut).days + 1)]
     out = {}
     reponses = _plusieurs(jours)
-    if all(isinstance(evs, Exception) for evs in reponses.values()) and source_fdorg.disponible():
-        # ESPN injoignable : résultats pris chez football-data.org (mêmes noms d'équipes que leurs matchs)
-        try:
-            return source_fdorg.resultats(slug, debut, fin, COMPETITIONS)
-        except Exception:
-            return {}
+    if all(isinstance(evs, Exception) for evs in reponses.values()):
+        # ESPN injoignable : résultats pris chez football-data.org, sinon chez The Odds API (3 derniers jours)
+        if slug in source_fdorg.CODES and source_fdorg.disponible():
+            try:
+                return source_fdorg.resultats(slug, debut, fin, COMPETITIONS)
+            except Exception:
+                return {}
+        if source_oddsapi.disponible():
+            try:
+                return source_oddsapi.resultats(slug, COMPETITIONS)
+            except Exception:
+                return {}
+        return {}
     for t, evs in reponses.items():
         if isinstance(evs, Exception):
             continue

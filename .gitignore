@@ -22,3 +22,5 @@ reglages_paris.json
 .wrangler/
 .dev.vars
 cle_footballdata.txt
+cle_oddsapi.txt
+cache_oddsapi.json
