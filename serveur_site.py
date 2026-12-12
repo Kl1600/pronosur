@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 import webbrowser
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import chat
@@ -29,6 +29,7 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_ETAT = os.path.join(DOSSIER, "etat.json")
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_PRONOS_SITE = os.path.join(DOSSIER, "pronos_site.json")
+F_PARIES = os.path.join(DOSSIER, "paries.json")  # matchs cochés « j'ai parié » sur le site : {clé: date}
 SITE = os.path.join(DOSSIER, "site", "dist")
 PORT = int(os.environ.get("PORT_SITE", "8777"))
 VERROU = threading.Lock()
@@ -163,6 +164,8 @@ class Gestion(BaseHTTPRequestHandler):
         chemin = self.path.split("?")[0]
         if chemin == "/api/etat":
             return self.repondre(200, etat_public())
+        if chemin == "/api/paries":
+            return self.repondre(200, {"paries": sorted(lire_json(F_PARIES, {}))})
         if chemin == "/api/veille":
             return self.repondre(200, VEILLE.public() if VEILLE else {"matchs": {}, "statut": "arrêtée"})
         if chemin == "/":
@@ -182,6 +185,29 @@ class Gestion(BaseHTTPRequestHandler):
         origine = self.headers.get("Origin")
         if origine and not origine.startswith(("http://localhost:", "http://127.0.0.1:")):
             return self.repondre(403, {"erreur": "Origine refusée."})
+        if self.path == "/api/parie":
+            try:
+                n = min(int(self.headers.get("Content-Length") or 0), 2000)
+                d = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                cle, on = str(d.get("cle") or "")[:200], bool(d.get("parie"))
+            except Exception:
+                return self.repondre(400, {"erreur": "Demande invalide."})
+            if not cle:
+                return self.repondre(400, {"erreur": "Match manquant."})
+            with VERROU:
+                p = lire_json(F_PARIES, {})
+                if on:
+                    p[cle] = datetime.now().strftime("%Y-%m-%d %H:%M")
+                else:
+                    p.pop(cle, None)
+                # on oublie les matchs cochés il y a plus de 60 jours
+                limite = (datetime.now() - timedelta(days=60)).strftime("%Y-%m-%d %H:%M")
+                p = {k: v for k, v in p.items() if v >= limite}
+                tmp = F_PARIES + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(p, f, ensure_ascii=False)
+                os.replace(tmp, F_PARIES)
+            return self.repondre(200, {"paries": sorted(p)})
         if self.path == "/api/chat":
             try:
                 n = min(int(self.headers.get("Content-Length") or 0), 10000)

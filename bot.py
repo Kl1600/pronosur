@@ -323,6 +323,21 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
         # 2. règlement des matchs terminés
         res_idx = {f"{lg}|{d.date()}|{h}|{a}": (r, hg, ag, i) for d, h, a, r, hg, ag, i in
                    zip(res.Date, res.HomeTeam, res.AwayTeam, res.FTR, res.FTHG, res.FTAG, res.index)}
+        # matchs déjà réglés par une source plus rapide (football-data.org, The Odds API) : on complète
+        # leur détail (tirs, mi-temps) quand le fichier de football-data.co.uk arrive, pour noter tous les paris
+        for h in etat["historique"]:
+            if h["cle"] in res_idx and "tirs" not in (h.get("resultat_detail") or {}):
+                ligne = res.loc[res_idx[h["cle"]][3]]
+                det = h.setdefault("resultat_detail", {"score": h.get("score")})
+                try:
+                    if pd.notna(ligne.get("HTHG")) and pd.notna(ligne.get("HTAG")):
+                        det["mt"] = [int(ligne["HTHG"]), int(ligne["HTAG"])]
+                    if pd.notna(ligne.get("HS")) and pd.notna(ligne.get("AS")):
+                        det["tirs"] = [int(ligne["HS"]), int(ligne["AS"])]
+                    if "tirs" in det or "mt" in det:
+                        noter_conseil(h)
+                except Exception:
+                    pass
         for k in list(etat["a_venir"].keys()):
             if k in res_idx:
                 m = etat["a_venir"].pop(k)
@@ -562,8 +577,10 @@ def regler_coupes(etat):
     fini = str(datetime.now() - timedelta(hours=2, minutes=30))[:16]
     a_regler = {}
     # championnats de football-data.co.uk : leurs résultats arrivent parfois plusieurs jours après le match ;
-    # au-delà de 36 h on prend le résultat ailleurs (ESPN ou football-data.org) pour ne pas perdre le match
-    tard = str(datetime.now() - timedelta(hours=36))[:16]
+    # 3 h après le coup d'envoi on prend le résultat ailleurs (ESPN, football-data.org, The Odds API) pour que
+    # l'historique soit à jour tout de suite ; tirs et mi-temps sont ajoutés quand le fichier arrive
+    tard = str(datetime.now() - timedelta(hours=3))[:16]
+    tard_payant = str(datetime.now() - timedelta(hours=36))[:16]  # Turquie, Belgique : The Odds API coûte des crédits
     slug_de = {v.get("code"): s for s, v in calendrier.COMPETITIONS.items() if v.get("type") == "ligue" and v.get("code")}
     trop_vieux = str(datetime.now() - timedelta(days=3, hours=12))[:16]  # au-delà, plus aucune source ne répond
     for k, m in etat["a_venir"].items():
@@ -571,7 +588,8 @@ def regler_coupes(etat):
             continue
         if k.startswith("ESPN:") and m["coup_envoi"] < fini:
             a_regler.setdefault((m.get("slug") or k[5:].split("|")[0], m["coup_envoi"][:10]), []).append(k)
-        elif not k.startswith("ESPN:") and m["coup_envoi"] < tard and slug_de.get(k.split("|")[0]):
+        elif not k.startswith("ESPN:") and slug_de.get(k.split("|")[0]) and m["coup_envoi"] < (
+                tard if slug_de[k.split("|")[0]] in source_fdorg.CODES else tard_payant):
             a_regler.setdefault((slug_de[k.split("|")[0]], m["coup_envoi"][:10]), []).append(k)
     for (slug, jour), cles in a_regler.items():
         try:
@@ -660,7 +678,7 @@ def recalculer(m, etat):
     except Exception:
         log("Joueurs clés : calcul impossible", traceback.format_exc())
     try:
-        st = stats_match(m)
+        st = stats_match(m, etat)
         m["presentation"] = fiche.presentation(m, st)
         for x in (m.get("paris_surs") or []) + (m.get("joueurs_cles") or []):
             x["explication"] = fiche.explication(x, m, st)
@@ -677,18 +695,56 @@ def recalculer(m, etat):
         log("Fiche de match : calcul impossible", traceback.format_exc())
 
 
-def stats_match(m):
-    """Statistiques des deux équipes (derniers matchs, classement) pour la fiche du match."""
+HIST_EQ = {"n": -1, "par": {}}
+
+
+def matchs_autres_competitions(etat):
+    """{équipe football-data: [matchs de coupe / coupe d'Europe joués, format fiche]} tirés de l'historique du bot."""
+    h = etat.get("historique") or []
+    if HIST_EQ["n"] == len(h):
+        return HIST_EQ["par"]
+    par = {}
+    for x in h:
+        if not x["cle"].startswith("ESPN:") or not x.get("score") or None in x["score"]:
+            continue
+        noms = x.get("equipes_modele") or [None, None]
+        try:
+            d = pd.Timestamp(x["coup_envoi"][:10])
+        except Exception:
+            continue
+        sd, se = int(x["score"][0]), int(x["score"][1])
+        for i, (e, adv, bp, bc) in enumerate(((noms[0], x["ext"], sd, se), (noms[1], x["dom"], se, sd))):
+            if e:
+                par.setdefault(e, []).append({"date": d, "adv": adv, "dom": i == 0, "bp": bp, "bc": bc,
+                                              "tp": None, "tc": None,
+                                              "comp": x.get("ligue") if x.get("type_competition") in ("coupe", "europe") else None})
+    HIST_EQ.update({"n": len(h), "par": par})
+    return par
+
+
+def stats_match(m, etat=None):
+    """
+    Statistiques des deux équipes (10 derniers matchs TOUTES compétitions, classement du championnat)
+    pour la fiche du match : championnat (football-data) + coupes et coupes d'Europe suivies par le bot.
+    """
     out = {}
     fd = equipes_fd(m)
     code = m["cle"].split("|")[0]
+    autres = matchs_autres_competitions(etat) if etat else {}
     for i, cote in enumerate(("dom", "ext")):
         e = fd[i] if fd else None
         if not e:
             continue
         lg = code if code in STATS_EQ and e in STATS_EQ[code] else DERNIER_MATCH.get(e, (None, None))[1]
-        if lg and e in STATS_EQ.get(lg, {}):
-            out[cote] = STATS_EQ[lg][e]
+        base = STATS_EQ.get(lg, {}).get(e) if lg else None
+        if not base and e not in autres:
+            continue
+        st = dict(base or {"ligue": lg})
+        jours = {pd.Timestamp(x["date"]).date() for x in st.get("derniers") or []}
+        tous = list(st.get("derniers") or []) + [x for x in autres.get(e, []) if x["date"].date() not in jours]
+        st["derniers"] = sorted(tous, key=lambda x: pd.Timestamp(x["date"]), reverse=True)[:fiche.N_STATS]
+        st["n_coupes"] = sum(1 for x in st["derniers"] if x.get("comp"))
+        out[cote] = st
     return out
 
 

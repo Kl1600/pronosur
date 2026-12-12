@@ -101,6 +101,8 @@ def resume_equipe(st):
         "sans_defaite": sum(1 for x in d if x["bp"] >= x["bc"]),
         "victoires": sum(1 for x in d if x["bp"] > x["bc"]),
         "tp": _moy([x["tp"] for x in d]), "tc": _moy([x["tc"] for x in d]),
+        "n_coupes": (st or {}).get("n_coupes", 0),
+        "dernier_coupe": next((f"{x['comp']} contre {x['adv']} ({x['bp']}-{x['bc']})" for x in d if x.get("comp")), None),
         "rang": (st or {}).get("rang"), "nb_equipes": (st or {}).get("nb_equipes"),
         "points": (st or {}).get("points"), "joues": (st or {}).get("joues"),
     }
@@ -156,9 +158,12 @@ def presentation(m, stats):
                 lignes.append(f"{nom} : club d'un niveau inférieur ou d'un championnat que le bot ne suit pas, "
                               "son niveau est estimé grossièrement.")
             continue
-        t = f"{nom} est {_mot_forme(r)} ({' '.join(r['forme'])} sur les 5 derniers matchs, " \
+        tc = " toutes compétitions" if r.get("n_coupes") else ""
+        t = f"{nom} est {_mot_forme(r)} ({' '.join(r['forme'])} sur les 5 derniers matchs{tc}, " \
             f"{_f(r['bp'])} but{'s' if r['bp'] >= 2 else ''} marqué{'s' if r['bp'] >= 2 else ''} et " \
             f"{_f(r['bc'])} encaissé{'s' if r['bc'] >= 2 else ''} en moyenne sur {r['n']} matchs)."
+        if r.get("dernier_coupe"):
+            t += f" Dernier match de coupe : {r['dernier_coupe']}."
         if r.get("rang"):
             t += f" {r['rang']}e du championnat avec {r['points']} points"
             ob = objectif(r)
