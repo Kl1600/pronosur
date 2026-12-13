@@ -60,11 +60,12 @@ if [ -f "$CIBLE/requirements.txt" ]; then "$CIBLE/venv/bin/pip" install -q -r "$
 chown -R "$UTIL:$UTIL" "$CIBLE"
 
 echo "==> Services (redémarrage automatique)"
-for nom in bot site porte; do
+for nom in bot site porte canal; do
   if [ "$nom" = bot ]; then
     # SANS_TELEGRAM=1 : le serveur calcule les pronos pour le site, le bot Telegram reste sur le Mac
     if [ "${SANS_TELEGRAM:-0}" = 1 ]; then cmd="$CIBLE/venv/bin/python -u serveur/bot_sans_telegram.py"; else cmd="$CIBLE/venv/bin/python -u bot.py"; fi
   elif [ "$nom" = porte ]; then cmd="$CIBLE/venv/bin/python -u serveur/porte.py"   # page de connexion du site
+  elif [ "$nom" = canal ]; then cmd="$CIBLE/venv/bin/python -u bot_canal.py"   # bot du canal Telegram (token.txt)
   else cmd="$CIBLE/venv/bin/python -u serveur_site.py --sans-navigateur"; fi
   cat > /etc/systemd/system/pronosur-$nom.service <<UNIT
 [Unit]
@@ -73,6 +74,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+$( [ "$nom" = canal ] && echo "ExecCondition=/usr/bin/test -s $CIBLE/token.txt" )
 User=$UTIL
 WorkingDirectory=$CIBLE
 ExecStart=$cmd
@@ -118,6 +120,13 @@ chown root:"$UTIL" /etc/pronosur/porte.conf; chmod 640 /etc/pronosur/porte.conf
 systemctl daemon-reload
 systemctl enable pronosur-bot pronosur-site pronosur-porte >/dev/null
 systemctl restart pronosur-bot pronosur-site pronosur-porte
+# bot du canal Telegram : seulement si token.txt est présent (un seul programme par token :
+# il ne doit plus tourner sur le Mac)
+if [ -s "$CIBLE/token.txt" ]; then
+  systemctl enable pronosur-canal >/dev/null; systemctl restart pronosur-canal
+else
+  echo "   (bot du canal pas lancé : $CIBLE/token.txt manquant)"
+fi
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAINE {
 	encode gzip
