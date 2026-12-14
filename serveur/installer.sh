@@ -48,7 +48,8 @@ rsync -a --exclude venv --exclude .venv --exclude __pycache__ --exclude '*.log' 
       --exclude '*.json' --exclude data/ "$SOURCE/" "$CIBLE/"
 rsync -a --ignore-existing --exclude venv --exclude node_modules --include '*/' --include '*.json' \
       --include 'data/***' --exclude '*' "$SOURCE/" "$CIBLE/"
-if [ "${SANS_TELEGRAM:-0}" = 1 ]; then rm -f "$CIBLE/token.txt" "$CIBLE/canal.txt"; fi   # Telegram reste sur le Mac
+# token.txt n'est jamais dans le code (GitHub) : celui du serveur est gardé tel quel, car le bot du canal
+# (pronosur-canal) en a besoin, même avec SANS_TELEGRAM=1 (qui ne concerne que bot.py)
 chmod 600 "$CIBLE"/token.txt "$CIBLE"/cle_ia.txt "$CIBLE"/canal.txt 2>/dev/null || true
 [ -f "$CIBLE/site/dist/index.html" ] || { echo "site/dist manquant dans $SOURCE"; exit 1; }
 
