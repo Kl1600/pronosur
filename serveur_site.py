@@ -283,7 +283,7 @@ def main():
     VEILLE = module_veille.Veille(DOSSIER, log=log)
     if "--sans-veille" not in sys.argv:
         VEILLE.demarrer()
-    print(f"🌐 Site PronoSur IA : {url}")
+    print(f"🌐 Site AvisFoot : {url}")
     print("   Laisse cette fenêtre ouverte tant que tu utilises le site (Ctrl+C pour arrêter).")
     if "--sans-navigateur" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

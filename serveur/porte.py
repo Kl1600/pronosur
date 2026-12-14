@@ -79,7 +79,7 @@ def noter_echec(ip):
 
 PAGE = """<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PronoSur · Connexion</title>
+<title>AvisFoot · Connexion</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;
 font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0b0d12;color:#e8eaf0}
@@ -95,7 +95,7 @@ button:hover{background:#3f6cf0}.err{background:#3a1b1f;color:#ffb4bc;border-rad
 small{display:block;margin-top:18px;color:#6b7385;font-size:12px;text-align:center}
 </style></head><body>
 <form method="post" action="/connexion">
-<h1>⚽ PronoSur</h1><p>Connecte-toi pour voir les pronos.</p>
+<h1>⚽ AvisFoot</h1><p>Connecte-toi pour voir les pronos.</p>
 {erreur}
 <label for="mdp">Mot de passe</label>
 <input id="mdp" name="mdp" type="password" autocomplete="current-password" autofocus required>

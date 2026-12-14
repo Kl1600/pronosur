@@ -131,7 +131,7 @@ def carte(ligue, dom, ext, score, pari, resultat, cote=None, logos=(None, None))
 
     # pied
     fpd = _police("Medium", 22)
-    im2.text((60, H - 56), "PronoSur", font=_police("ExtraBold", 26), fill=TEXTE)
+    im2.text((60, H - 56), "AvisFoot", font=_police("ExtraBold", 26), fill=TEXTE)
     t = "Aucun pari n'est sûr · Jouez avec modération · 18+"
     im2.text((L - 60 - im2.textlength(t, font=fpd), H - 52), t, font=fpd, fill=GRIS)
 

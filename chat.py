@@ -406,7 +406,7 @@ def repondre_ia(question, matchs, reglages, dossier, cfg, maintenant):
         p = m["p_finale"]
         lignes.append(f"- {m['coup_envoi']} {m.get('ligue', '')} : {m['dom']} – {m['ext']} | 1/N/2 = "
                       f"{pct(p[0])}/{pct(p[1])}/{pct(p[2])}" + (f" | conseil : {c['libelle']} ({pct(c['p'])})" if c else ""))
-    systeme = ("Tu es l'assistant du site PronoSur. Tu réponds en français, simplement, en 4 phrases au plus. "
+    systeme = ("Tu es l'assistant du site AvisFoot. Tu réponds en français, simplement, en 4 phrases au plus. "
                "Tu n'utilises que les données ci-dessous (calculs du bot) : n'invente aucun chiffre ni aucune info. "
                "Si la question sort du football ou des paris sportifs, dis poliment que tu ne sais répondre qu'aux questions "
                "sur les matchs. Ne promets jamais de gain ; rappelle quand c'est utile qu'aucun pari n'est sûr. "
