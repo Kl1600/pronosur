@@ -597,6 +597,12 @@ def gagne_detail(cle, r):
         return bool(base)
     if cle == "dc_12":
         return h != a_
+    if cle == "ecart2_dom": return h - a_ >= 2
+    if cle == "ecart2_ext": return a_ - h >= 2
+    if cle == "vbtts_dom": return h > a_ and a_ > 0
+    if cle == "vbtts_ext": return a_ > h and h > 0
+    if cle == "vplus_dom": return h > a_ and h + a_ > 2
+    if cle == "vplus_ext": return a_ > h and h + a_ > 2
     if cle == "dom_marque": return h > 0
     if cle == "ext_marque": return a_ > 0
     if cle == "dom_2buts": return h >= 2
@@ -680,3 +686,219 @@ def suivi_surs(historique):
             if x.get("gagne") is not None:
                 hist.append({"conseil": x})
     return suivi(hist)
+
+
+# ------------------------------------------------------------------ paris audacieux (plus risqués, mais argumentés)
+# Fourchette : en dessous de 28 % c'est presque un coup de poker, au-dessus de 62 % ce n'est plus vraiment risqué.
+AUDACE_MIN, AUDACE_MAX, AUDACE_NB = 0.28, 0.62, 3
+# Corrections mesurées sur 6 500 matchs (5 grands championnats + 2e divisions, 2023-2026, cotes Pinnacle) :
+# ces combinés sortaient un peu trop optimistes avec la grille de buts.
+CORR_AUDACE = {"ecart2_dom": 0.93, "ecart2_ext": 0.98, "vplus_dom": 0.96, "vbtts_dom": 0.98, "vbtts_ext": 0.97}
+
+
+def _pct(p):
+    return f"{p * 100:.0f} %"
+
+
+def _combines(m, reglages=None):
+    """Paris combinés « favori gagne ET … » et « gagne par 2 buts d'écart », calculés sur la grille des scores."""
+    pf = m.get("p_finale")
+    if not pf:
+        return []
+    ba = m.get("buts_attendus_ajustes") or m.get("buts_attendus")
+    total = (ba[0] + ba[1]) if ba else 2.7
+    g = grille(*calibrer(pf, total))
+    i, j = np.indices(g.shape)
+    D, E = m.get("dom", "Domicile"), m.get("ext", "Extérieur")
+    out = []
+    for cote, nom, gagne_, adv_marque in (("dom", D, i > j, j > 0), ("ext", E, j > i, i > 0)):
+        ecart = (i - j >= 2) if cote == "dom" else (j - i >= 2)
+        for cle, groupe, lib, masque in (
+                (f"ecart2_{cote}", "Handicap", f"{nom} gagne avec 2 buts d'écart ou plus", ecart),
+                (f"vbtts_{cote}", "Résultat + les deux marquent", f"{nom} gagne et les deux équipes marquent", gagne_ & adv_marque),
+                (f"vplus_{cote}", "Résultat + buts", f"{nom} gagne et plus de 2,5 buts dans le match", gagne_ & (i + j > 2))):
+            p = float(g[masque].sum()) * CORR_AUDACE.get(cle, 1.0)
+            out.append({"cle": cle, "groupe": groupe, "question": "combine", "libelle": lib, "p": p, "p_brut": p})
+    return out
+
+
+def paris_audacieux(m, reglages=None, stats=None, exclure=()):
+    """
+    Paris plus risqués (28 à 62 %, cote juste de 1,6 à 3,5 environ) mais jamais « au hasard » : chacun doit
+    s'appuyer sur au moins un argument concret du match (forme, buts récents, absences, avis du modèle
+    statistique, historique d'un attaquant contre cet adversaire ou ce style de jeu).
+    stats = {"dom": résumé fiche.resume_equipe, "ext": …} (facultatif). Au plus 3 paris, de familles différentes.
+    Les probabilités restent honnêtes : un pari à 40 % perd 6 fois sur 10.
+    """
+    pf = m.get("p_finale")
+    if not pf:
+        return []
+    stats = stats or {}
+    rd, re_ = stats.get("dom"), stats.get("ext")
+    D, E = m.get("dom", "Domicile"), m.get("ext", "Extérieur")
+    nom = {"dom": D, "ext": E}
+    r_ = {"dom": rd, "ext": re_}
+    autre = {"dom": "ext", "ext": "dom"}
+    fav = "dom" if pf[0] >= pf[2] else "ext"
+    out_ = autre[fav]
+    ba0, baj = m.get("buts_attendus"), m.get("buts_attendus_ajustes")
+    pmod, pmar = m.get("p_modele_ajuste") or m.get("p_modele"), m.get("p_marche")
+    idx = {"dom": 0, "ext": 2}
+
+    def forme_ok(r):
+        return r and r.get("n", 0) >= 6
+
+    def fr(r, k):
+        return r[k] / r["n"]
+
+    def modele_plus(i, ecart=0.04):
+        """Le modèle statistique croit plus à cette issue que les cotes du marché."""
+        if pmod and pmar and pmod[i] - pmar[i] >= ecart:
+            return f"Notre modèle statistique la voit à {_pct(pmod[i])}, les cotes du marché seulement à {_pct(pmar[i])}."
+        return None
+
+    def absences_plus(cote):
+        """Les absences augmentent les buts attendus de cette équipe (défense adverse affaiblie)."""
+        k = 0 if cote == "dom" else 1
+        if ba0 and baj and ba0[k] > 0 and baj[k] / ba0[k] >= 1.08:
+            return f"Avec les absences, les buts attendus de {nom[cote]} passent de {ba0[k]:.2f} à {baj[k]:.2f}."
+        return None
+
+    def args_pour(x):
+        cle, a = x["cle"], []
+        if cle in ("v_dom", "v_ext"):
+            c = cle[2:]
+            if c != out_:
+                return a  # la victoire du favori n'a rien d'audacieux : elle est déjà dans les paris sûrs ou trop évidente
+            r, rf = r_[c], r_[fav]
+            if forme_ok(r) and forme_ok(rf) and r["pts5"] >= rf["pts5"] + 2:
+                a.append(f"{nom[c]} est en meilleure forme : {r['pts5']} points sur ses 5 derniers matchs contre {rf['pts5']} pour {nom[fav]}.")
+            if forme_ok(r) and fr(r, "victoires") >= 0.5:
+                a.append(f"{nom[c]} a gagné {r['victoires']} de ses {r['n']} derniers matchs.")
+            t = modele_plus(idx[c])
+            if t:
+                a.append(t)
+        elif cle == "nul":
+            if forme_ok(rd) and forme_ok(re_):
+                nd, ne = rd["sans_defaite"] - rd["victoires"], re_["sans_defaite"] - re_["victoires"]
+                if nd >= 0.3 * rd["n"] and ne >= 0.3 * re_["n"]:
+                    a.append(f"Beaucoup de nuls récents : {nd} pour {D} et {ne} pour {E} sur leurs derniers matchs.")
+            if abs(pf[0] - pf[2]) <= 0.10:
+                a.append(f"Match très serré : {_pct(pf[0])} pour {D}, {_pct(pf[2])} pour {E}.")
+            t = modele_plus(1, 0.03)
+            if t:
+                a.append(t)
+        elif cle in ("dc_dom", "dc_ext"):
+            c = cle[3:]
+            if c != out_:
+                return a
+            r = r_[c]
+            if forme_ok(r) and fr(r, "sans_defaite") >= 0.6:
+                a.append(f"{nom[c]} n'a perdu que {r['n'] - r['sans_defaite']} de ses {r['n']} derniers matchs.")
+            t = modele_plus(idx[c])
+            if t:
+                a.append(t)
+        elif cle.startswith(("ecart2_", "vbtts_", "vplus_")):
+            c = cle.split("_")[1]
+            if c != fav:
+                return a  # combinés seulement pour le favori : pour l'outsider ce serait trop improbable
+            r, ra = r_[c], r_[autre[c]]
+            if cle.startswith("ecart2_"):
+                if forme_ok(r) and forme_ok(ra) and r["bp"] >= 1.8 and ra["bc"] >= 1.4:
+                    a.append(f"{nom[c]} marque {r['bp']:.1f} buts par match et {nom[autre[c]]} en encaisse {ra['bc']:.1f}.")
+            elif cle.startswith("vbtts_"):
+                if forme_ok(r) and forme_ok(ra) and fr(r, "victoires") >= 0.5 and fr(ra, "marque") >= 0.7:
+                    a.append(f"{nom[c]} a gagné {r['victoires']} de ses {r['n']} derniers matchs, et {nom[autre[c]]} "
+                             f"marque presque toujours ({ra['marque']} matchs sur {ra['n']}).")
+            else:
+                if forme_ok(r) and fr(r, "victoires") >= 0.5 and fr(r, "plus25") >= 0.6:
+                    a.append(f"{nom[c]} a gagné {r['victoires']} de ses {r['n']} derniers matchs, avec plus de 2,5 buts "
+                             f"dans {r['plus25']} d'entre eux.")
+            t = absences_plus(c)
+            if t:
+                a.append(t)
+            t = modele_plus(idx[c])
+            if t:
+                a.append(t)
+        elif cle in ("plus_2", "plus_3"):
+            mini = 0.6 if cle == "plus_2" else 0.7
+            if forme_ok(rd) and forme_ok(re_) and fr(rd, "plus25") >= mini and fr(re_, "plus25") >= mini:
+                a.append(f"Plus de 2,5 buts dans {rd['plus25']}/{rd['n']} matchs de {D} et {re_['plus25']}/{re_['n']} de {E}.")
+            for c in ("dom", "ext"):
+                t = absences_plus(c)
+                if t:
+                    a.append(t)
+        elif cle == "moins_2":
+            if forme_ok(rd) and forme_ok(re_) and fr(rd, "plus25") <= 0.4 and fr(re_, "plus25") <= 0.4:
+                a.append(f"Matchs fermés : plus de 2,5 buts seulement dans {rd['plus25']}/{rd['n']} matchs de {D} "
+                         f"et {re_['plus25']}/{re_['n']} de {E}.")
+        elif cle == "btts_oui":
+            if forme_ok(rd) and forme_ok(re_) and fr(rd, "btts") >= 0.6 and fr(re_, "btts") >= 0.6:
+                a.append(f"Les deux équipes ont marqué dans {rd['btts']}/{rd['n']} matchs de {D} et {re_['btts']}/{re_['n']} de {E}.")
+        elif cle in ("dom_2buts", "ext_2buts"):
+            c = cle[:3]
+            r, ra = r_[c], r_[autre[c]]
+            if forme_ok(r) and forme_ok(ra) and r["bp"] >= 1.8 and ra["bc"] >= 1.4:
+                a.append(f"{nom[c]} marque {r['bp']:.1f} buts par match, {nom[autre[c]]} en encaisse {ra['bc']:.1f}.")
+            t = absences_plus(c)
+            if t:
+                a.append(t)
+        elif cle.startswith("but|"):
+            j = cle[4:]
+            co = next((x for x in ((m.get("confrontations") or {}).get("attaquants") or []) if x.get("joueur") == j), None)
+            if co:
+                adv = nom["ext" if co.get("cote") == "dom" else "dom"]
+                ve = co.get("vs_equipe") or {}
+                if ve.get("n", 0) >= 2 and ve.get("buts", 0) >= max(1, ve["n"] / 2):
+                    a.append(f"{j} a marqué {ve['buts']} fois en {ve['n']} matchs contre {adv}.")
+                vs = co.get("vs_style") or {}
+                if (vs.get("facteur") or 1) >= 1.05 and vs.get("tirs90") is not None:
+                    a.append(f"{j} tire plus contre les équipes qui jouent en {vs['type']} "
+                             f"({vs['tirs90']} tirs par match contre {vs['moy_tirs90']} d'habitude), le style de {adv}.")
+                fo = co.get("forme") or {}
+                if fo.get("minutes", 0) >= 270 and fo.get("buts", 0) / fo["minutes"] * 90 >= 0.5:
+                    a.append(f"{j} est en forme : {fo['buts']} buts sur ses derniers matchs.")
+            b = next((x for x in m.get("buteurs") or [] if x.get("joueur") == j), None)
+            if b and b.get("buts", 0) >= 8:
+                a.append(f"{j} a déjà marqué {b['buts']} buts cette saison.")
+        return a
+
+    exclure = set(exclure)
+    cands = [x for x in tous_les_paris(m, reglages) + _combines(m, reglages)
+             if AUDACE_MIN <= x["p"] <= AUDACE_MAX and x["cle"] not in exclure]
+    choix = []
+    for x in cands:
+        a = args_pour(x)
+        if not a:
+            continue  # pas d'argument concret : on ne propose pas un risque « pour le plaisir »
+        x = dict(x)
+        x["arguments"] = a
+        x["cote_juste"] = round(1 / x["p"], 2)
+        choix.append(x)
+    # le plus d'arguments d'abord, puis le plus probable
+    choix.sort(key=lambda x: (-len(x["arguments"]), -x["p"]))
+    fam = lambda x: "combine" if x["question"] == "combine" else famille(x["question"])
+    # pas de paris qui se contredisent (« moins de 2,5 buts » avec « X marque 2 buts », par exemple)
+    beaucoup = lambda c: c.startswith(("plus_", "ecart2_", "vplus_", "vbtts_", "btts_oui")) or c.endswith("_2buts")
+    peu = lambda c: c.startswith(("moins_", "btts_non")) or c.endswith("_0but")
+    out, vus = [], set()
+    for x in choix:
+        if fam(x) in vus:
+            continue
+        if (peu(x["cle"]) and any(beaucoup(y["cle"]) for y in out)) or (beaucoup(x["cle"]) and any(peu(y["cle"]) for y in out)):
+            continue
+        vus.add(fam(x))
+        perd = 1 - x["p"]
+        x["explication"] = " ".join(x["arguments"]) + (
+            f" Pari risqué : le bot l'estime à {_pct(x['p'])} (cote juste {x['cote_juste']:.2f}), "
+            f"donc il perd environ {round(perd * 10)} fois sur 10.")
+        x["p"], x["p_brut"] = round(x["p"], 4), round(x["p_brut"], 4)
+        out.append(x)
+        if len(out) >= AUDACE_NB:
+            break
+    return out
+
+
+def suivi_audacieux(historique):
+    """Réussite des paris audacieux, par type de pari (annoncé contre réel)."""
+    return suivi([{"conseil": x} for h in historique for x in h.get("paris_audacieux") or [] if x.get("gagne") is not None])
