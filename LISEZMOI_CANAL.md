@@ -47,7 +47,8 @@ Vous publiez vos pronos vous-mêmes, comme vous voulez. Ensuite, en privé au bo
 4. Il vérifie les matchs toutes les 90 secondes. Quand un match est terminé, il publie une annonce dans le canal,
    avec un texte différent à chaque fois (« 💥 BOOM ! … un de bon pour le moment, on continue la soirée
    pour les suivants 🔥 », « 😤 Malheureusement celui-ci n'est pas passé, mais c'est pas fini… »).
-   Après le dernier prono de la soirée : le bilan de la soirée.
+   L'annonce est accompagnée d'une **carte du score** (image : compétition, logos, score final, le pari,
+   GAGNÉ / PERDU). Après le dernier prono de la soirée : le bilan de la soirée.
 5. Boutons ✅ ❌ ↩️ 🗑 sur chaque ligne : pour un pari que le bot ne comprend pas (score exact, combiné de
    plusieurs matchs…) ou pour corriger. L'annonce part aussi dans ce cas.
 

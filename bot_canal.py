@@ -31,6 +31,10 @@ try:
     import suivi_auto
 except Exception:  # le bot marche aussi sans (pas de suivi automatique)
     suivi_auto = None
+try:
+    import carte_score
+except Exception:  # sans Pillow : annonces en texte seul
+    carte_score = None
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_ETAT = os.path.join(DOSSIER, "etat_canal.json")
@@ -89,6 +93,28 @@ def tg(methode, params=None, timeout=40):
             return {"ok": False, "description": f"HTTP {e.code}"}
     except Exception as e:
         return {"ok": False, "description": str(e)}
+
+
+def envoyer_photo(chat, png, legende):
+    """sendPhoto avec une image en mémoire (envoi multipart, sans dépendance)."""
+    limite = "----PronoSur" + os.urandom(8).hex()
+    corps = b""
+    for k, v in (("chat_id", str(chat)), ("caption", legende), ("parse_mode", "HTML")):
+        corps += f"--{limite}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
+    corps += (f"--{limite}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"score.png\"\r\n"
+              "Content-Type: image/png\r\n\r\n").encode() + png + f"\r\n--{limite}--\r\n".encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/sendPhoto", data=corps,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={limite}"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as ex:
+        try:
+            return json.loads(ex.read().decode())
+        except Exception:
+            return {"ok": False, "description": f"HTTP {ex.code}"}
+    except Exception as ex:
+        return {"ok": False, "description": str(ex)}
 
 
 def envoyer(chat, texte, boutons=None):
@@ -408,8 +434,20 @@ def regler(etat, j, it, res, auto=False):
     if etat.get("auto", True) and not deja:
         reste = [x for x in d["items"] if x["resultat"] is None]
         cle = "rembourse" if res == "rembourse" else f"{res}_{'suite' if reste else 'fin'}"
-        tg("sendMessage", {"chat_id": CANAL, "parse_mode": "HTML",
-                           "text": choisir(etat, cle, it.get("cote"), match=it["match"], pari=it["pari"])})
+        texte = choisir(etat, cle, it.get("cote"), match=it["match"], pari=it["pari"])
+        s = it.get("suivi") or {}
+        png = None
+        if carte_score and s.get("score") and s.get("fini"):
+            try:
+                png = carte_score.carte(s.get("ligue"), s["dom"], s["ext"], s["score"], it["pari"], res,
+                                        it.get("cote"), s.get("logos") or (None, None))
+            except Exception:
+                log("Carte du score : échec", traceback.format_exc())
+        r = envoyer_photo(CANAL, png, texte) if png else {"ok": False}
+        if not r.get("ok"):
+            if png:
+                log("Carte du score non envoyée :", r.get("description"))
+            tg("sendMessage", {"chat_id": CANAL, "parse_mode": "HTML", "text": texte})
         regles = [x for x in d["items"] if x["resultat"] in ("gagne", "perdu")]
         if not reste and len(regles) >= 2 and not d.get("bilan_publie"):
             g = [x for x in regles if x["resultat"] == "gagne"]
@@ -467,12 +505,13 @@ def verifier_suivis(etat, intervalle=90):
             if v is None:
                 if m["fini"] and not s.get("alerte"):
                     s["alerte"] = s["abandon"] = True
+                    s["score"], s["fini"], s["ligue"], s["logos"] = m["score"], True, m.get("ligue"), m.get("logos")
                     maj_panneaux(etat, j)
                     for a in etat["admins"]:
                         envoyer(a, f"🤔 {e(it['match'])} ({e(it['pari'])}) : fini {m['score'][0]}-{m['score'][1]}, mais je ne peux "
                                    "pas trancher (joueur introuvable sur la feuille de match ?). Mets le résultat avec les boutons de /pronoajd.")
                 continue
-            s["score"], s["fini"] = m["score"], m["fini"]
+            s["score"], s["fini"], s["ligue"], s["logos"] = m["score"], m["fini"], m.get("ligue"), m.get("logos")
             log(f"Suivi : {it['match']} / {it['pari']} -> {'gagné' if v else 'perdu'} ({m['score'][0]}-{m['score'][1]}, {m['detail']})")
             regler(etat, j, it, "gagne" if v else "perdu", auto=True)
 

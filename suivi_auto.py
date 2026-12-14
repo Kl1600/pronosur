@@ -346,7 +346,12 @@ def lire_match(slug, eid):
                 if n and n not in buteurs:
                     buteurs.append(n)
                 break
+    def logo(k):
+        t = (cs.get(k) or {}).get("team") or {}
+        lg = t.get("logos") or []
+        return (lg[0].get("href") if lg else None) or t.get("logo")
     return {"etat": st.get("state", "pre"), "fini": bool(st.get("completed")) and st.get("state") == "post",
+            "ligue": ((d.get("header") or {}).get("league") or {}).get("name"), "logos": [logo("home"), logo("away")],
             "annule": any(x in nom_st for x in ("POSTPONED", "CANCELED", "CANCELLED", "ABANDONED", "SUSPENDED")),
             "score": score, "buteurs": buteurs, "joueurs": joueurs,
             "detail": st.get("shortDetail") or st.get("detail") or ""}
