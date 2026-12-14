@@ -8,6 +8,9 @@ Tu lui parles EN PRIVÉ (seuls les admins du canal sont acceptés), et lui publi
   - /gagne, /perdu, /rembourse N°                       -> ajoute le résultat sous le prono
   - /bilan [jours]                                      -> publie le taux de réussite
   - /modifier, /supprimer, /epingler N°                 -> gestion des messages du canal
+  - suivi automatique : chaque /prono est retrouvé sur ESPN (gratuit, sans clé) ; quand le pari passe
+    (ou ne passe pas), le bot l'écrit sous le prono et publie un message dans le canal (textes variés,
+    modifiables dans messages_canal.json), puis le bilan de la soirée après le dernier prono.
 
 Le token n'est JAMAIS écrit dans ce fichier : il est lu dans la variable d'environnement
 TELEGRAM_TOKEN, sinon dans token.txt (le même fichier que l'ancien bot prono).
@@ -16,12 +19,18 @@ Aucune bibliothèque à installer : Python 3 suffit.
 import html
 import json
 import os
+import random
 import time
 import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
+
+try:
+    import suivi_auto
+except Exception:  # le bot marche aussi sans (pas de suivi automatique)
+    suivi_auto = None
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_ETAT = os.path.join(DOSSIER, "etat_canal.json")
@@ -54,7 +63,7 @@ def charger_etat():
         with open(F_ETAT, encoding="utf-8") as f:
             e = json.load(f)
     for k, v in {"offset": 0, "admins": [], "brouillons": {}, "publies": {}, "programmes": [],
-                 "n": 1}.items():
+                 "n": 1, "auto": True, "derniers_msgs": {}}.items():
         e.setdefault(k, v)
     return e
 
@@ -188,6 +197,182 @@ def texte_bilan(etat, jours=None):
     return "\n".join(t) + PIED
 
 
+# ------------------------------------------------------------------ suivi automatique des pronos
+# Textes des annonces : tirés au hasard (jamais deux fois le même de suite). Pour les changer, crée
+# messages_canal.json à côté de ce fichier avec les mêmes clés. {match}, {pari}, {cote} sont remplacés.
+MESSAGES = {
+    "gagne_suite": [
+        "💥 <b>BOOM !</b> {pari} ✅\nUn de bon pour le moment, on continue la soirée pour les suivants 🔥",
+        "✅ <b>VALIDÉ !</b> {pari} sur {match}, c'est dans la poche 💰\nOn enchaîne, la soirée n'est pas finie 👀",
+        "🚀 <b>Et de un !</b> {pari} passe (cote {cote}) ✅\nOn reste concentrés pour la suite 🎯",
+        "🔥 <b>ÇA PASSE !</b> {match} : {pari} ✅\nOn garde le rythme pour les prochains 💪",
+        "💸 <b>Encaissé !</b> {pari} à {cote} ✅\nOn attend les autres matchs de la soirée ⏳",
+        "🎯 <b>Dans le mille !</b> {pari} ✅\nBelle entrée en matière, la suite arrive 👇",
+    ],
+    "gagne_fin": [
+        "💥 <b>BOOM !</b> {pari} ✅\nOn termine la soirée sur une bonne note 🙌",
+        "✅ <b>VALIDÉ !</b> {pari} sur {match} 💰\nDernier prono de la soirée dans la poche, à demain 👋",
+        "🏁 <b>Et ça finit bien !</b> {pari} passe (cote {cote}) ✅",
+        "🔥 <b>Le dernier passe !</b> {match} : {pari} ✅\nMerci à tous d'avoir suivi la soirée 🙏",
+    ],
+    "perdu_suite": [
+        "😤 Malheureusement celui-ci n'est pas passé ({match} : {pari}) ❌\nMais c'est pas fini, on reste concentrés pour les suivants 👊",
+        "❌ Raté pour {pari} sur {match}.\nÇa fait partie du jeu, la soirée continue 💪",
+        "😬 Pas cette fois pour {pari} ❌\nOn ne lâche rien, d'autres matchs arrivent 👇",
+        "🙃 {match} ne nous sourit pas ({pari}) ❌\nOn reste calmes et on regarde la suite ⏳",
+    ],
+    "perdu_fin": [
+        "❌ Malheureusement {pari} ne passe pas ({match}).\nC'était le dernier de la soirée, on revient demain avec de nouvelles analyses 🧠",
+        "😤 Raté pour le dernier prono ({pari}) ❌\nOn analyse et on revient plus préparés 📊",
+        "🙃 Pas de chance sur {match} ({pari}) ❌\nFin de soirée, merci à tous d'avoir suivi 🙏",
+    ],
+    "rembourse": ["↩️ {match} : {pari} est remboursé (match annulé ou joueur absent)."],
+}
+
+
+def textes(cle):
+    perso = os.path.join(DOSSIER, "messages_canal.json")
+    if os.path.exists(perso):
+        try:
+            with open(perso, encoding="utf-8") as f:
+                t = json.load(f).get(cle)
+            if t:
+                return t
+        except Exception:
+            log("messages_canal.json illisible : textes par défaut utilisés.")
+    return MESSAGES[cle]
+
+
+def choisir(etat, cle, **v):
+    lst = textes(cle)
+    dernier = etat["derniers_msgs"].get(cle)
+    choix = [i for i in range(len(lst)) if i != dernier] or [0]
+    i = random.choice(choix)
+    etat["derniers_msgs"][cle] = i
+    return lst[i].format(**{k: e(x) for k, x in v.items()})
+
+
+def preparer_suivi(p):
+    """Cherche le match du prono sur ESPN et traduit le pari. Renvoie (suivi ou None, texte pour l'admin)."""
+    if not suivi_auto:
+        return None, ""
+    try:
+        m = suivi_auto.trouver_match(p["match"])
+    except Exception as ex:
+        return None, f"\n\n🔎 Suivi auto indisponible ({e(ex)}) : résultat à mettre avec /gagne ou /perdu."
+    if not m:
+        return None, ("\n\n🔎 <b>Match introuvable</b> sur ESPN (écris-le comme « PSG - OM »). "
+                      "Résultat à mettre à la main avec /gagne ou /perdu.")
+    conds = suivi_auto.comprendre_pari(p["pari"], m)
+    titre = f"{e(m['dom'])} – {e(m['ext'])} ({m['coup_envoi'][8:10]}/{m['coup_envoi'][5:7]} à {m['coup_envoi'][11:16]})"
+    if not conds:
+        return None, (f"\n\n🔎 Match trouvé : {titre}, mais <b>pari pas compris</b>. "
+                      "Écris-le par exemple « Victoire PSG », « Plus de 2,5 buts », « Mbappé buteur », "
+                      "« PSG ou nul », « Les deux équipes marquent ». Sinon : /gagne ou /perdu à la main.")
+    compris = " ET ".join(suivi_auto.decrire(c, m) for c in conds)
+    return ({**m, "conditions": conds, "compris": compris},
+            f"\n\n🔎 <b>Suivi auto</b> : {titre}\nPari compris : <b>{e(compris)}</b>\n"
+            "Je vérifierai le résultat tout seul et l'annoncerai dans le canal.")
+
+
+def soiree(info):
+    """Jour de la « soirée » d'un prono : un match à 1 h du matin compte pour la veille."""
+    quand = (info.get("suivi") or {}).get("coup_envoi") or info["date"].replace("T", " ")
+    return (datetime.fromisoformat(quand[:16]) - timedelta(hours=6)).date().isoformat()
+
+
+def avertir_admins(etat, texte):
+    for a in etat["admins"]:
+        envoyer(a, texte)
+
+
+def marquer_resultat(etat, mid, res, annoncer=True):
+    """Ajoute le résultat sous le prono, puis (si l'annonce est active) un message dans le canal."""
+    info = etat["publies"].get(str(mid))
+    if not info or not info.get("prono"):
+        return "Ce N° n'est pas un prono publié avec /prono (voir /derniers)."
+    ligne = {"gagne": RESULTATS["/gagne"][1], "perdu": RESULTATS["/perdu"][1], "rembourse": RESULTATS["/rembourse"][1]}[res]
+    corps = info["texte"].replace(PIED, "")
+    r = tg("editMessageText", {"chat_id": CANAL, "message_id": mid, "text": f"{corps}\n\n{ligne}{PIED}",
+                               "parse_mode": "HTML", "disable_web_page_preview": "true"})
+    if not r.get("ok") and "not modified" not in (r.get("description") or ""):
+        return f"⚠️ {e(r.get('description'))}"
+    deja = info.get("resultat") is not None
+    info["resultat"] = res
+    sauver_etat(etat)
+    if annoncer and etat.get("auto", True) and not deja:
+        annoncer_resultat(etat, mid, info)
+    return None
+
+
+def annoncer_resultat(etat, mid, info):
+    p = info["prono"]
+    v = {"match": p["match"], "pari": p["pari"], "cote": f"{p['cote']:.2f}"}
+    jour = soiree(info)
+    du_soir = [x for x in etat["publies"].values() if x.get("prono") and soiree(x) == jour]
+    reste = [x for x in du_soir if x.get("resultat") is None]
+    res = info["resultat"]
+    cle = "rembourse" if res == "rembourse" else f"{res}_{'suite' if reste else 'fin'}"
+    tg("sendMessage", {"chat_id": CANAL, "text": choisir(etat, cle, **v), "parse_mode": "HTML",
+                       "reply_to_message_id": mid, "allow_sending_without_reply": "true"})
+    regles = [x for x in du_soir if x.get("resultat") in ("gagne", "perdu")]
+    if not reste and len(regles) >= 2:
+        g = [x for x in regles if x["resultat"] == "gagne"]
+        unites = sum(x["prono"]["cote"] - 1 for x in g) - (len(regles) - len(g))
+        tg("sendMessage", {"chat_id": CANAL, "parse_mode": "HTML", "text":
+                           f"📊 <b>Bilan de la soirée</b> : {len(g)}/{len(regles)} ✅  "
+                           f"({unites:+.2f} u avec une mise de 1 par prono)" + PIED})
+    sauver_etat(etat)
+
+
+VERIF = {"t": 0}
+
+
+def verifier_suivis(etat, intervalle=90):
+    """Regarde les matchs en cours des pronos suivis ; annonce dès que le pari est gagné ou perdu."""
+    if not suivi_auto or time.time() - VERIF["t"] < intervalle:
+        return
+    VERIF["t"] = time.time()
+    maintenant = datetime.now()
+    for mid, info in list(etat["publies"].items()):
+        s = info.get("suivi")
+        if not s or info.get("resultat") is not None or s.get("abandon"):
+            continue
+        ke = datetime.fromisoformat(s["coup_envoi"])
+        if maintenant < ke:
+            continue
+        if maintenant > ke + timedelta(hours=12):
+            s["abandon"] = True; sauver_etat(etat)
+            avertir_admins(etat, f"⚠️ Prono N° {mid} ({e(info['prono']['match'])}) : pas de résultat trouvé "
+                                 "12 h après le match. Mets-le à la main : /gagne, /perdu ou /rembourse " + mid)
+            continue
+        try:
+            m = suivi_auto.lire_match(s["slug"], s["id"])
+        except Exception as ex:
+            log("Suivi : lecture du match impossible", mid, ex)
+            continue
+        if m["annule"]:
+            s["abandon"] = True; sauver_etat(etat)
+            avertir_admins(etat, f"⚠️ {e(info['prono']['match'])} : match {e(m['detail'])} (reporté ou annulé ?). "
+                                 f"Prono N° {mid} : à régler à la main (/rembourse {mid}).")
+            continue
+        verdict = suivi_auto.evaluer(s["conditions"], m)
+        if verdict is None:
+            if m["fini"] and not s.get("alerte"):
+                s["alerte"] = True; sauver_etat(etat)
+                avertir_admins(etat, f"🤔 Prono N° {mid} ({e(info['prono']['pari'])}) : match fini "
+                                     f"({m['score'][0]}-{m['score'][1]}) mais je ne peux pas trancher "
+                                     f"(joueur introuvable sur la feuille de match ?). /gagne, /perdu ou /rembourse {mid}")
+            continue
+        s["score"] = m["score"]
+        err = marquer_resultat(etat, int(mid), "gagne" if verdict else "perdu")
+        log(f"Suivi : prono N° {mid} {'gagné' if verdict else 'perdu'} ({m['score'][0]}-{m['score'][1]}, {m['detail']})"
+            + (f" — {err}" if err else ""))
+        avertir_admins(etat, f"{'✅' if verdict else '❌'} Prono N° {mid} ({e(info['prono']['match'])}, "
+                             f"{e(info['prono']['pari'])}) réglé automatiquement : {m['score'][0]}-{m['score'][1]}"
+                             + ("" if m["fini"] else f" ({e(m['detail'])}, pari déjà décidé)") + ".")
+
+
 # ------------------------------------------------------------------ publication
 def nouveau_brouillon(etat, b):
     cle = str(etat["n"]); etat["n"] += 1
@@ -210,6 +395,7 @@ def publier(etat, b):
     mid = r["result"]["message_id"]
     etat["publies"][str(mid)] = {"date": datetime.now().isoformat(timespec="minutes"),
                                  "texte": b.get("texte"), "prono": b.get("prono"), "resultat": None,
+                                 "suivi": b.get("suivi"),
                                  "apercu": (b.get("apercu") or b.get("texte") or "")[:60]}
     sauver_etat(etat)
     return mid, None
@@ -266,6 +452,11 @@ AIDE = (
     "<b>Résultats</b>\n"
     "• <code>/gagne N°</code>  <code>/perdu N°</code>  <code>/rembourse N°</code> — ajoute le résultat sous le prono\n"
     "• <code>/bilan</code> ou <code>/bilan 7</code> — aperçu du bilan (tout / 7 derniers jours) à publier\n\n"
+    "<b>Suivi automatique</b>\n"
+    "• Chaque /prono est retrouvé sur ESPN : dès que le pari passe (ou pas), j'ajoute ✅/❌ sous le prono "
+    "et j'annonce le résultat dans le canal, puis le bilan de la soirée après le dernier.\n"
+    "• /suivis — pronos en attente   • <code>/suivre N°</code> — relancer le suivi d'un prono\n"
+    "• <code>/auto off</code> / <code>/auto on</code> — couper / remettre les annonces dans le canal\n\n"
     "<b>Gérer</b>\n"
     "• /derniers — derniers messages publiés avec leur N°\n"
     "• <code>/modifier N° nouveau texte</code>  • <code>/supprimer N°</code>  • <code>/epingler N°</code>  • <code>/desepingler N°</code>\n"
@@ -310,7 +501,10 @@ def traiter_message(etat, msg):
         if isinstance(p, str):
             return envoyer(chat, p)
         t = texte_prono(p)
-        return proposer(etat, chat, {"type": "texte", "texte": t, "prono": p, "apercu": p["match"]}, t)
+        envoyer(chat, "🔎 Je cherche le match…")
+        suivi, info = preparer_suivi(p)
+        return proposer(etat, chat, {"type": "texte", "texte": t, "prono": p, "apercu": p["match"], "suivi": suivi},
+                        t + "\n\n———" + info)
     if cmd == "/programmer":
         quand, suite = lire_heure(mots[1:]) if len(mots) > 2 else (None, None)
         if not quand or not suite:
@@ -321,7 +515,9 @@ def traiter_message(etat, msg):
             p = lire_prono(corps[len(suite[0]):].strip())
             if isinstance(p, str):
                 return envoyer(chat, p)
-            b = {"type": "texte", "texte": texte_prono(p), "prono": p, "apercu": p["match"]}
+            suivi, info = preparer_suivi(p)
+            b = {"type": "texte", "texte": texte_prono(p), "prono": p, "apercu": p["match"], "suivi": suivi}
+            envoyer(chat, info.strip() or "Suivi auto indisponible.")
         else:
             b = {"type": "texte", "texte": corps}
         n = etat["n"]; etat["n"] += 1
@@ -345,6 +541,36 @@ def traiter_message(etat, msg):
         if not t:
             return envoyer(chat, "Pas encore de prono avec un résultat (utilise /gagne ou /perdu N°).")
         return proposer(etat, chat, {"type": "texte", "texte": t, "apercu": "Bilan"}, t)
+    if cmd == "/auto":
+        if reste.lower() in ("on", "off"):
+            etat["auto"] = reste.lower() == "on"; sauver_etat(etat)
+        return envoyer(chat, "📣 Annonces automatiques dans le canal : <b>" + ("activées" if etat.get("auto", True) else "désactivées")
+                       + "</b>.\n<code>/auto on</code> ou <code>/auto off</code> pour changer (les résultats restent ajoutés sous les pronos).")
+    if cmd == "/suivis":
+        ps = [(k, p) for k, p in etat["publies"].items() if p.get("suivi") and p.get("resultat") is None]
+        if not ps:
+            return envoyer(chat, "Aucun prono en attente de résultat.")
+        return envoyer(chat, "🔎 <b>Pronos suivis</b>\n" + "\n".join(
+            f"<b>N° {k}</b> {p['suivi']['coup_envoi'][11:16]} — {e(p['suivi']['dom'])} – {e(p['suivi']['ext'])} : "
+            f"{e(p['suivi']['compris'])}" + (" ⚠️ à régler à la main" if p["suivi"].get("abandon") else "")
+            for k, p in sorted(ps, key=lambda kv: kv[1]["suivi"]["coup_envoi"])))
+    if cmd == "/suivre":
+        # /suivre N° [Match | Pari] : (re)lance le suivi d'un prono déjà publié
+        morceaux = reste.split(None, 1)
+        if not morceaux or not morceaux[0].lstrip("#").isdigit():
+            return envoyer(chat, "Format : <code>/suivre 123</code> ou <code>/suivre 123 PSG - OM | Victoire PSG</code>")
+        mid = morceaux[0].lstrip("#")
+        info = etat["publies"].get(mid)
+        if not info or not info.get("prono"):
+            return envoyer(chat, "Ce N° n'est pas un prono publié avec /prono (voir /derniers).")
+        p = dict(info["prono"])
+        if len(morceaux) > 1 and "|" in morceaux[1]:
+            p["match"], p["pari"] = [x.strip() for x in morceaux[1].split("|", 1)]
+        envoyer(chat, "🔎 Je cherche le match…")
+        suivi, texte = preparer_suivi(p)
+        if suivi:
+            info["suivi"] = suivi; sauver_etat(etat)
+        return envoyer(chat, f"Prono N° {mid} :" + texte)
     if cmd == "/derniers":
         ps = sorted(etat["publies"].items(), key=lambda kv: int(kv[0]))[-15:]
         if not ps:
@@ -386,13 +612,11 @@ def traiter_message(etat, msg):
         if not info or not info.get("prono"):
             return envoyer(chat, "Ce N° n'est pas un prono publié avec /prono (voir /derniers).")
         res, ligne = RESULTATS[cmd]
-        corps = info["texte"].replace(PIED, "")
-        r = tg("editMessageText", {**base, "text": f"{corps}\n\n{ligne}{PIED}", "parse_mode": "HTML",
-                                   "disable_web_page_preview": "true"})
-        if not r.get("ok") and "not modified" not in (r.get("description") or ""):
-            return envoyer(chat, f"⚠️ {e(r.get('description'))}")
-        info["resultat"] = res; sauver_etat(etat)
-        return envoyer(chat, f"{ligne} ajouté sous le prono n° {mid}.")
+        err = marquer_resultat(etat, int(mid), res)
+        if err:
+            return envoyer(chat, err)
+        return envoyer(chat, f"{ligne} ajouté sous le prono n° {mid}"
+                       + (" et annoncé dans le canal." if etat.get("auto", True) else "."))
     return envoyer(chat, AIDE)
 
 
@@ -434,7 +658,8 @@ def main():
             ("prono", "Publier un prono : match | pari | cote | confiance"),
             ("programmer", "Programmer une publication"), ("derniers", "Derniers messages publiés"),
             ("gagne", "Marquer un prono gagné"), ("perdu", "Marquer un prono perdu"),
-            ("bilan", "Aperçu du bilan à publier"), ("verifier", "Vérifier les droits du bot"),
+            ("bilan", "Aperçu du bilan à publier"), ("suivis", "Pronos en attente de résultat"),
+            ("auto", "Annonces automatiques on/off"), ("verifier", "Vérifier les droits du bot"),
             ("aide", "Toutes les commandes")]])})
     log(f"Prêt. Écris /start au bot en privé (canal : {CANAL}).")
     while True:
@@ -455,6 +680,10 @@ def main():
                 except Exception:
                     log("Erreur :", traceback.format_exc())
             publier_programmes(etat)
+            try:
+                verifier_suivis(etat)
+            except Exception:
+                log("Suivi : erreur", traceback.format_exc())
             if not r.get("ok") and r.get("error_code") != 409:
                 log("Telegram :", r.get("description")); time.sleep(5)
         except KeyboardInterrupt:

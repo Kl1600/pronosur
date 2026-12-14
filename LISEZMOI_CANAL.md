@@ -34,3 +34,32 @@ Seuls les administrateurs du canal peuvent piloter le bot.
 | `/modifier 123 texte`, `/supprimer 123`, `/epingler 123` | gère les messages du canal |
 
 Rien n'est publié sans que tu appuies sur **✅ Publier** (sauf les publications programmées).
+
+## Suivi automatique des résultats
+
+Chaque fois que tu publies un `/prono`, le bot cherche le match sur ESPN (gratuit, sans clé) et te dit
+dans l'aperçu ce qu'il a compris (ex. « Pari compris : plus de 1,5 buts dans le match »).
+Ensuite, il surveille le match tout seul :
+
+- dès que le pari est décidé (même avant la fin, ex. le 2e but pour « plus de 1,5 buts »), il ajoute
+  ✅ / ❌ sous le prono et publie une annonce dans le canal, en réponse au prono
+  (« 💥 BOOM ! … un de bon pour le moment, on continue la soirée pour les suivants 🔥 ») ;
+- les textes changent à chaque fois et dépendent du moment : il reste des pronos dans la soirée ou c'était le dernier ;
+- après le dernier prono de la soirée (au moins 2 pronos), il publie le bilan de la soirée.
+
+Paris compris : victoire (« Victoire PSG », « PSG gagne »), nul, double chance (« PSG ou nul », « 1N »),
+plus / moins de N,5 buts (match ou une équipe), les deux équipes marquent (oui / non), « PSG marque »,
+écart (« PSG -1.5 », « PSG gagne par 2 buts d'écart »), buteur (« Mbappé buteur »), et les combinés
+d'un même match avec « et » (« Victoire PSG et plus de 1,5 buts »). Les paris se jugent sur 90 minutes.
+Si le match ou le pari n'est pas compris, rien ne change : tu mets `/gagne`, `/perdu` ou `/rembourse` à la main
+(l'annonce part aussi dans ce cas).
+
+| Commande | Effet |
+|---|---|
+| `/suivis` | pronos en attente de résultat |
+| `/suivre 123` ou `/suivre 123 PSG - OM \| Victoire PSG` | (re)lance le suivi d'un prono |
+| `/auto off` / `/auto on` | coupe / remet les annonces dans le canal |
+
+Pour changer les textes : crée `messages_canal.json` à côté de `bot_canal.py`, avec une ou plusieurs de ces clés
+(listes de textes, `{match}`, `{pari}`, `{cote}` sont remplacés) : `gagne_suite`, `gagne_fin`, `perdu_suite`,
+`perdu_fin`, `rembourse`.
