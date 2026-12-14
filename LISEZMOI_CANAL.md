@@ -44,8 +44,7 @@ Vous publiez vos pronos vous-mêmes, comme vous voulez. Ensuite, en privé au bo
    On peut aussi taper directement `/pronoajd PSG - OM | Victoire PSG`.
 3. Le bot retrouve chaque match sur ESPN (gratuit, sans clé) et affiche ce qu'il a compris
    (« compris : victoire Paris Saint-Germain »).
-4. Pendant les matchs, il vérifie le score toutes les 90 secondes. Dès qu'un pari est décidé
-   (même avant la fin, ex. le 2e but pour « plus de 1,5 buts »), il publie une annonce dans le canal,
+4. Il vérifie les matchs toutes les 90 secondes. Quand un match est terminé, il publie une annonce dans le canal,
    avec un texte différent à chaque fois (« 💥 BOOM ! … un de bon pour le moment, on continue la soirée
    pour les suivants 🔥 », « 😤 Malheureusement celui-ci n'est pas passé, mais c'est pas fini… »).
    Après le dernier prono de la soirée : le bilan de la soirée.

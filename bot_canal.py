@@ -425,7 +425,7 @@ def regler(etat, j, it, res, auto=False):
         s = it["suivi"]
         for a in etat["admins"]:
             envoyer(a, f"{STATUT[res]} Prono {it['id']} ({e(it['match'])} · {e(it['pari'])}) réglé tout seul : "
-                       f"{s['score'][0]}-{s['score'][1]}" + ("" if s.get("fini") else " (déjà décidé en cours de match)")
+                       f"{s['score'][0]}-{s['score'][1]} (match terminé)"
                        + (" et annoncé dans le canal." if etat.get("auto", True) else "."))
 
 
@@ -461,6 +461,8 @@ def verifier_suivis(etat, intervalle=90):
                 for a in etat["admins"]:
                     envoyer(a, f"⚠️ {e(it['match'])} : {e(m['detail'])} (reporté ou annulé ?). Mets le résultat avec les boutons de /pronoajd.")
                 continue
+            if not m["fini"]:
+                continue  # on attend la fin du match pour régler et annoncer
             v = suivi_auto.evaluer(s["conditions"], m)
             if v is None:
                 if m["fini"] and not s.get("alerte"):
@@ -581,7 +583,7 @@ AIDE = (
     f"🤖 <b>Gestion du canal {e(CANAL)}</b>\n\n"
     "<b>Pronos du jour (suivi automatique)</b>\n"
     "• /pronoajd — ouvre le panneau des pronos d'aujourd'hui : ➕ pour ajouter (<code>PSG - OM | Victoire PSG | 1.85</code>), "
-    "✅ ❌ ↩️ 🗑 pour corriger. Je suis les matchs et j'annonce chaque résultat dans le canal, puis le bilan de la soirée.\n"
+    "✅ ❌ ↩️ 🗑 pour corriger. À la fin de chaque match, j'annonce le résultat dans le canal, puis le bilan de la soirée.\n"
     "• <code>/auto off</code> / <code>/auto on</code> — couper / remettre les annonces dans le canal\n\n"
     "<b>Publier</b>\n"
     "• Envoie-moi n'importe quel message (texte, photo, vidéo…) : je te montre un aperçu avec un bouton Publier.\n"
