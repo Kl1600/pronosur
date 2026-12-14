@@ -35,31 +35,28 @@ Seuls les administrateurs du canal peuvent piloter le bot.
 
 Rien n'est publié sans que tu appuies sur **✅ Publier** (sauf les publications programmées).
 
-## Suivi automatique des résultats
+## Pronos du jour : suivi automatique et annonces (/pronoajd)
 
-Chaque fois que tu publies un `/prono`, le bot cherche le match sur ESPN (gratuit, sans clé) et te dit
-dans l'aperçu ce qu'il a compris (ex. « Pari compris : plus de 1,5 buts dans le match »).
-Ensuite, il surveille le match tout seul :
+Vous publiez vos pronos vous-mêmes, comme vous voulez. Ensuite, en privé au bot :
 
-- dès que le pari est décidé (même avant la fin, ex. le 2e but pour « plus de 1,5 buts »), il ajoute
-  ✅ / ❌ sous le prono et publie une annonce dans le canal, en réponse au prono
-  (« 💥 BOOM ! … un de bon pour le moment, on continue la soirée pour les suivants 🔥 ») ;
-- les textes changent à chaque fois et dépendent du moment : il reste des pronos dans la soirée ou c'était le dernier ;
-- après le dernier prono de la soirée (au moins 2 pronos), il publie le bilan de la soirée.
+1. `/pronoajd` ouvre le **panneau des pronos d'aujourd'hui** (le même pour les deux associés).
+2. **➕ Ajouter**, puis envoie un prono par ligne : `PSG - OM | Victoire PSG | 1.85` (cote facultative).
+   On peut aussi taper directement `/pronoajd PSG - OM | Victoire PSG`.
+3. Le bot retrouve chaque match sur ESPN (gratuit, sans clé) et affiche ce qu'il a compris
+   (« compris : victoire Paris Saint-Germain »).
+4. Pendant les matchs, il vérifie le score toutes les 90 secondes. Dès qu'un pari est décidé
+   (même avant la fin, ex. le 2e but pour « plus de 1,5 buts »), il publie une annonce dans le canal,
+   avec un texte différent à chaque fois (« 💥 BOOM ! … un de bon pour le moment, on continue la soirée
+   pour les suivants 🔥 », « 😤 Malheureusement celui-ci n'est pas passé, mais c'est pas fini… »).
+   Après le dernier prono de la soirée : le bilan de la soirée.
+5. Boutons ✅ ❌ ↩️ 🗑 sur chaque ligne : pour un pari que le bot ne comprend pas (score exact, combiné de
+   plusieurs matchs…) ou pour corriger. L'annonce part aussi dans ce cas.
 
-Paris compris : victoire (« Victoire PSG », « PSG gagne »), nul, double chance (« PSG ou nul », « 1N »),
-plus / moins de N,5 buts (match ou une équipe), les deux équipes marquent (oui / non), « PSG marque »,
-écart (« PSG -1.5 », « PSG gagne par 2 buts d'écart »), buteur (« Mbappé buteur »), et les combinés
-d'un même match avec « et » (« Victoire PSG et plus de 1,5 buts »). Les paris se jugent sur 90 minutes.
-Si le match ou le pari n'est pas compris, rien ne change : tu mets `/gagne`, `/perdu` ou `/rembourse` à la main
-(l'annonce part aussi dans ce cas).
+Paris compris : victoire, nul, double chance (« PSG ou nul », « 1N »), plus / moins de N,5 buts (match ou
+équipe), les deux équipes marquent (oui / non), « PSG marque », écart (« PSG -1.5 »), buteur (« Mbappé buteur »),
+et les combinés d'un même match avec « et ». Les paris se jugent sur 90 minutes.
 
-| Commande | Effet |
-|---|---|
-| `/suivis` | pronos en attente de résultat |
-| `/suivre 123` ou `/suivre 123 PSG - OM \| Victoire PSG` | (re)lance le suivi d'un prono |
-| `/auto off` / `/auto on` | coupe / remet les annonces dans le canal |
-
-Pour changer les textes : crée `messages_canal.json` à côté de `bot_canal.py`, avec une ou plusieurs de ces clés
-(listes de textes, `{match}`, `{pari}`, `{cote}` sont remplacés) : `gagne_suite`, `gagne_fin`, `perdu_suite`,
-`perdu_fin`, `rembourse`.
+`/auto off` coupe les annonces dans le canal (le suivi continue dans le panneau), `/auto on` les remet.
+Pour changer les textes : crée `messages_canal.json` à côté de `bot_canal.py` avec une ou plusieurs de ces
+clés (listes de textes ; `{match}`, `{pari}`, `{cote}` sont remplacés) : `gagne_suite`, `gagne_fin`,
+`perdu_suite`, `perdu_fin`, `rembourse`.
