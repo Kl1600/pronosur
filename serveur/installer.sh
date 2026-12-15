@@ -45,6 +45,7 @@ mkdir -p "$CIBLE"
 # le code est remplacé ; la mémoire du bot (json, data/) déjà sur le serveur n'est jamais écrasée
 rsync -a --exclude venv --exclude .venv --exclude __pycache__ --exclude '*.log' --exclude .git \
       --exclude worker --exclude cloudflare --exclude node_modules \
+      --include 'discord/package.json' --include 'discord/package-lock.json' \
       --exclude '*.json' --exclude data/ "$SOURCE/" "$CIBLE/"
 rsync -a --ignore-existing --exclude venv --exclude node_modules --include '*/' --include '*.json' \
       --include 'data/***' --exclude '*' "$SOURCE/" "$CIBLE/"
@@ -58,6 +59,12 @@ echo "==> Python (pandas, numpy, scipy)"
 "$CIBLE/venv/bin/pip" install -q --upgrade pip
 "$CIBLE/venv/bin/pip" install -q pandas numpy scipy bcrypt
 if [ -f "$CIBLE/requirements.txt" ]; then "$CIBLE/venv/bin/pip" install -q -r "$CIBLE/requirements.txt"; fi
+# bot Discord : Node.js 22 (discord.js demande Node 20 ou plus) et ses modules
+if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
+  apt-get install -y -q nodejs
+fi
+if [ -f "$CIBLE/discord/package.json" ]; then (cd "$CIBLE/discord" && npm ci --omit=dev --no-audit --no-fund -q); fi
 chown -R "$UTIL:$UTIL" "$CIBLE"
 
 echo "==> Services (redémarrage automatique)"
@@ -67,7 +74,7 @@ for nom in bot site porte canal discord; do
     if [ "${SANS_TELEGRAM:-0}" = 1 ]; then cmd="$CIBLE/venv/bin/python -u serveur/bot_sans_telegram.py"; else cmd="$CIBLE/venv/bin/python -u bot.py"; fi
   elif [ "$nom" = porte ]; then cmd="$CIBLE/venv/bin/python -u serveur/porte.py"   # page de connexion du site
   elif [ "$nom" = canal ]; then cmd="$CIBLE/venv/bin/python -u bot_canal.py"   # bot du canal Telegram (token.txt)
-  elif [ "$nom" = discord ]; then cmd="$CIBLE/venv/bin/python -u bot_discord.py"   # bot Discord (token_discord.txt)
+  elif [ "$nom" = discord ]; then cmd="/usr/bin/node discord/index.js"   # bot Discord, discord.js (token_discord.txt)
   else cmd="$CIBLE/venv/bin/python -u serveur_site.py --sans-navigateur"; fi
   cat > /etc/systemd/system/pronosur-$nom.service <<UNIT
 [Unit]
