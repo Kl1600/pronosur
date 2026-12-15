@@ -36,7 +36,7 @@ export function carte(couleur, morceaux) {
   return c;
 }
 
-export const lienSalon = (g, salon) => `https://discord.com/channels/${g.id}/${salon.id}`;
+export const lienSalon = (g, salon) => `https://discord.com/channels/${g.id}${salon ? `/${salon.id}` : ''}`;
 
 // ------------------------------------------------------------------ messages fixes des salons
 export function messagesFixes(g, s) {

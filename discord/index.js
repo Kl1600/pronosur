@@ -42,7 +42,8 @@ function nouveauClient(lireMessages) {
       }
     } catch (e) {
       log('Erreur interaction :', e);
-      const r = { content: '⚠️ Une erreur est survenue.', flags: MessageFlags.Ephemeral };
+      // le détail de l'erreur est montré (en privé) pour pouvoir le corriger
+      const r = { content: `⚠️ Une erreur est survenue : \`${String(e?.message || e).slice(0, 300)}\``, flags: MessageFlags.Ephemeral };
       (inter.deferred || inter.replied ? inter.editReply({ content: r.content }) : inter.reply(r)).catch(() => {});
     }
   });
@@ -57,7 +58,7 @@ function nouveauClient(lireMessages) {
       await cmd.faire(ctxPrefixe(msg, msg.content.slice(PREFIXE.length + nom.length).trim()));
     } catch (e) {
       log('Erreur commande + :', e);
-      msg.reply('⚠️ Une erreur est survenue.').catch(() => {});
+      msg.reply(`⚠️ Une erreur est survenue : \`${String(e?.message || e).slice(0, 300)}\``).catch(() => {});
     }
   });
   return client;
