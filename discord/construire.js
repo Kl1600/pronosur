@@ -113,10 +113,10 @@ export async function construire(g) {
 }
 
 /** Renomme les salons dont le nom a changé dans le plan (sans les recréer). */
-export async function renommer(g) {
+export async function renommer(g, filtre = () => true) {
   const faits = [];
   for (const [ancien, nouveau] of Object.entries(ANCIENS_NOMS)) {
-    const c = g.channels.cache.find((x) => x.name === ancien);
+    const c = g.channels.cache.find((x) => x.name === ancien && filtre(x));
     if (c && !g.channels.cache.find((x) => x.name === nouveau)) {
       await c.setName(nouveau);
       faits.push(`${ancien} → ${nouveau}`);

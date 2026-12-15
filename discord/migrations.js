@@ -2,6 +2,7 @@
 // Le bot ne touche jamais au serveur au démarrage : ce que vous changez à la main sur Discord est gardé.
 // Pour une nouvelle demande : ajouter une entrée à la fin, avec le numéro suivant, qui ne modifie QUE
 // ce qui a été demandé.
+import { ChannelType } from 'discord.js';
 import { construire, publierMessages, renommer, salonsActuels } from './construire.js';
 import { etat, log, sauver } from './outils.js';
 
@@ -20,6 +21,14 @@ export const MIGRATIONS = [
       const renommes = await renommer(g);
       await publierMessages(g, await salonsActuels(g));
       return renommes;
+    },
+  },
+  {
+    n: 3,
+    titre: 'Catégories sans emoji, première lettre seulement en majuscule',
+    async faire(g) {
+      await g.channels.fetch();
+      return renommer(g, (c) => c.type === ChannelType.GuildCategory);
     },
   },
 ];
