@@ -24,10 +24,8 @@ export async function creerCategorieTickets(g) {
 }
 
 export const panneau = () => carte(COULEURS.bleu, [
-  '## 🎫 Besoin d\'aide ?',
-  'Une question, un problème, une demande pour le staff ? Ouvre un ticket : un salon privé entre toi et l\'équipe AvisFoot.',
-  '---',
-  section('Un seul ticket ouvert à la fois par membre.', bouton('ticket:ouvrir', 'Ouvrir un ticket', ButtonStyle.Primary, '🎫')),
+  '## 🎫 Support\nUne question ? Ouvre un ticket.',
+  [bouton('ticket:ouvrir', 'Ouvrir un ticket', ButtonStyle.Primary, '🎫')],
 ]);
 
 const nomSalon = (u) => `ticket-${u.username}`.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 90) || `ticket-${u.id}`;
