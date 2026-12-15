@@ -69,7 +69,7 @@ PLAN = [
         ("📜・règlement", "lecture", "Les règles du serveur"),
         ("📢・annonces", "lecture", "Les nouveautés d'AvisFoot"),
         ("🔔・choisir-ses-rôles", "lecture", "Choisis tes notifications"),
-        ("🛟・jeu-responsable", "lecture", "Parier comporte des risques : aide et contacts"),
+        ("⚠️・jeu-responsable", "lecture", "Parier comporte des risques : aide et contacts"),
     ]),
     ("⚽ PRONOS", [
         ("🎯・pronos-du-jour", "lecture", "Les pronos AvisFoot du jour"),
@@ -113,8 +113,8 @@ MESSAGES = {
         "**5.** Serveur réservé aux **18 ans et plus**. Les jeux d'argent sont interdits aux mineurs.\n"
         "**6.** Nos pronos sont des **avis**, pas des certitudes : chacun est responsable de ses mises.\n\n"
         "Le staff peut supprimer un message ou exclure un membre qui ne respecte pas ces règles."),
-    "🛟・jeu-responsable": (
-        "# 🛟 Jouer reste un jeu\n\n"
+    "⚠️・jeu-responsable": (
+        "# ⚠️ Jouer reste un jeu\n\n"
         "• Aucun pari n'est sûr : même un prono à 80 % perd 1 fois sur 5.\n"
         "• Fixe-toi un budget et ne le dépasse pas. Ne cherche jamais à « te refaire » après une perte.\n"
         "• Ne mise pas l'argent du loyer, des courses ou des factures.\n\n"
@@ -161,6 +161,9 @@ def cat_droits(nom_cat, g, roles, moi):
     return {g.default_role: discord.PermissionOverwrite(view_channel=True), moi: discord.PermissionOverwrite(view_channel=True)}
 
 
+# salons renommés : l'ancien salon est renommé (pas de doublon), son message est gardé
+ANCIENS_NOMS = {"🛟・jeu-responsable": "⚠️・jeu-responsable"}
+
 # ------------------------------------------------------------------ boutons de rôles
 class BoutonsRoles(discord.ui.View):
     def __init__(self):
@@ -200,6 +203,14 @@ async def construire(g: discord.Guild, etat):
             await g.edit(name=NOM, reason="Nom du serveur")
         except discord.HTTPException:
             pass
+
+    for ancien, nouveau in ANCIENS_NOMS.items():
+        c = discord.utils.get(g.channels, name=ancien)
+        if c and not discord.utils.get(g.channels, name=nouveau):
+            await c.edit(name=nouveau)
+            log("  salon renommé :", ancien, "->", nouveau)
+        if ancien in etat.get("messages", {}):
+            etat["messages"].setdefault(nouveau, etat["messages"].pop(ancien))
 
     # 1) rôles (créés sous le rôle du bot, du plus haut au plus bas)
     roles = {}
