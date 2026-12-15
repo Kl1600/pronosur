@@ -28,3 +28,6 @@ paries.json
 etat_canal.json
 bot_canal.log
 canal.log
+token_discord.txt
+etat_discord.json
+discord.log

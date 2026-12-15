@@ -50,7 +50,7 @@ rsync -a --ignore-existing --exclude venv --exclude node_modules --include '*/' 
       --include 'data/***' --exclude '*' "$SOURCE/" "$CIBLE/"
 # token.txt n'est jamais dans le code (GitHub) : celui du serveur est gardé tel quel, car le bot du canal
 # (pronosur-canal) en a besoin, même avec SANS_TELEGRAM=1 (qui ne concerne que bot.py)
-chmod 600 "$CIBLE"/token.txt "$CIBLE"/cle_ia.txt "$CIBLE"/canal.txt 2>/dev/null || true
+chmod 600 "$CIBLE"/token.txt "$CIBLE"/token_discord.txt "$CIBLE"/cle_ia.txt "$CIBLE"/canal.txt 2>/dev/null || true
 [ -f "$CIBLE/site/dist/index.html" ] || { echo "site/dist manquant dans $SOURCE"; exit 1; }
 
 echo "==> Python (pandas, numpy, scipy)"
@@ -61,12 +61,13 @@ if [ -f "$CIBLE/requirements.txt" ]; then "$CIBLE/venv/bin/pip" install -q -r "$
 chown -R "$UTIL:$UTIL" "$CIBLE"
 
 echo "==> Services (redémarrage automatique)"
-for nom in bot site porte canal; do
+for nom in bot site porte canal discord; do
   if [ "$nom" = bot ]; then
     # SANS_TELEGRAM=1 : le serveur calcule les pronos pour le site, le bot Telegram reste sur le Mac
     if [ "${SANS_TELEGRAM:-0}" = 1 ]; then cmd="$CIBLE/venv/bin/python -u serveur/bot_sans_telegram.py"; else cmd="$CIBLE/venv/bin/python -u bot.py"; fi
   elif [ "$nom" = porte ]; then cmd="$CIBLE/venv/bin/python -u serveur/porte.py"   # page de connexion du site
   elif [ "$nom" = canal ]; then cmd="$CIBLE/venv/bin/python -u bot_canal.py"   # bot du canal Telegram (token.txt)
+  elif [ "$nom" = discord ]; then cmd="$CIBLE/venv/bin/python -u bot_discord.py"   # bot Discord (token_discord.txt)
   else cmd="$CIBLE/venv/bin/python -u serveur_site.py --sans-navigateur"; fi
   cat > /etc/systemd/system/pronosur-$nom.service <<UNIT
 [Unit]
@@ -76,6 +77,7 @@ Wants=network-online.target
 
 [Service]
 $( [ "$nom" = canal ] && echo "ExecCondition=/usr/bin/test -s $CIBLE/token.txt" )
+$( [ "$nom" = discord ] && echo "ExecCondition=/usr/bin/test -s $CIBLE/token_discord.txt" )
 User=$UTIL
 WorkingDirectory=$CIBLE
 ExecStart=$cmd
@@ -127,6 +129,12 @@ if [ -s "$CIBLE/token.txt" ]; then
   systemctl enable pronosur-canal >/dev/null; systemctl restart pronosur-canal
 else
   echo "   (bot du canal pas lancé : $CIBLE/token.txt manquant)"
+fi
+# bot Discord : seulement si token_discord.txt est présent
+if [ -s "$CIBLE/token_discord.txt" ]; then
+  systemctl enable pronosur-discord >/dev/null; systemctl restart pronosur-discord
+else
+  echo "   (bot Discord pas lancé : $CIBLE/token_discord.txt manquant)"
 fi
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAINE {

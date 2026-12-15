@@ -1,1 +1,2 @@
 Pillow
+discord.py>=2.4
