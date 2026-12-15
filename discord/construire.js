@@ -154,7 +154,8 @@ export async function publierMessages(g, salons) {
     const contenu = { components: [conteneur], flags: V2, allowedMentions: { parse: [] } };
     let m = null;
     if (etat.messages[cle]) {
-      m = await c.messages.fetch(etat.messages[cle]).catch(() => null);
+      m = await c.messages.fetch(String(etat.messages[cle])).catch(() => null);
+      if (m && typeof m.edit !== 'function') m = null;
       if (m) {
         // un ancien message en texte simple ne peut pas devenir une carte : on le remplace
         const ok = await m.edit({ ...contenu, content: null }).then(() => true).catch(() => false);

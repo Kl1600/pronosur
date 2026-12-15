@@ -9,7 +9,11 @@ const F_ETAT = path.join(RACINE, 'etat_discord.json');
 export const log = (...a) => console.log(new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), ...a);
 
 export const etat = (() => {
-  try { return JSON.parse(fs.readFileSync(F_ETAT, 'utf8')); } catch { return {}; }
+  // les identifiants Discord écrits en nombres par le 1er bot (Python) dépassent la précision de JavaScript :
+  // on les relit comme du texte avant de décoder le JSON
+  try {
+    return JSON.parse(fs.readFileSync(F_ETAT, 'utf8').replace(/([:\[,]\s*)(\d{15,})(?=\s*[,}\]])/g, '$1"$2"'));
+  } catch { return {}; }
 })();
 
 export function sauver() {
