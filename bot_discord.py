@@ -97,7 +97,7 @@ PLAN = [
 
 MESSAGES = {
     "👋・bienvenue": (
-        "# ⚽ Bienvenue sur AvisFoot !\n\n"
+        "## ⚽ Bienvenue sur AvisFoot !\n\n"
         "Ici, on partage nos **analyses et pronos foot** : les pronos du jour, des paris plus audacieux "
         "avec leurs arguments, et les résultats à la fin de chaque match.\n\n"
         "📜 Lis le <#règlement>\n🔔 Choisis tes notifications dans <#choisir-ses-rôles>\n"
@@ -105,7 +105,7 @@ MESSAGES = {
         "⚠️ **Aucun pari n'est sûr.** Ne mise jamais plus que ce que tu peux te permettre de perdre. "
         "Serveur réservé aux **18 ans et plus**."),
     "📜・règlement": (
-        "# 📜 Règlement d'AvisFoot\n\n"
+        "## 📜 Règlement d'AvisFoot\n\n"
         "**1.** Respect de tout le monde : pas d'insultes, de racisme, de harcèlement.\n"
         "**2.** Pas de spam ni de pub (autres serveurs, liens d'affiliation, codes promo) sans accord du staff.\n"
         "**3.** Pas de vente ou d'achat de pronos, pas de « pronos garantis » : ça n'existe pas.\n"
@@ -114,7 +114,7 @@ MESSAGES = {
         "**6.** Nos pronos sont des **avis**, pas des certitudes : chacun est responsable de ses mises.\n\n"
         "Le staff peut supprimer un message ou exclure un membre qui ne respecte pas ces règles."),
     "⚠️・jeu-responsable": (
-        "# ⚠️ Jouer reste un jeu\n\n"
+        "## ⚠️ Jouer reste un jeu\n\n"
         "• Aucun pari n'est sûr : même un prono à 80 % perd 1 fois sur 5.\n"
         "• Fixe-toi un budget et ne le dépasse pas. Ne cherche jamais à « te refaire » après une perte.\n"
         "• Ne mise pas l'argent du loyer, des courses ou des factures.\n\n"
@@ -122,7 +122,7 @@ MESSAGES = {
         "**09 74 75 13 13** (anonyme, non surtaxé, 7 j/7 de 8 h à 2 h) ou "
         "<https://www.joueurs-info-service.fr>.\n"
         "Tu peux aussi demander ton interdiction de jeux auprès de l'ANJ."),
-    "📢・annonces": "# 📢 Annonces\n\nLes nouveautés d'AvisFoot seront publiées ici.",
+    "📢・annonces": "## 📢 Annonces\n\nLes nouveautés d'AvisFoot seront publiées ici.",
 }
 
 
@@ -271,7 +271,7 @@ async def construire(g: discord.Guild, etat):
         .replace("<#pronos-du-jour>", salons["🎯・pronos-du-jour"].mention)
     contenus = {k: (lien(v), None) for k, v in MESSAGES.items()}
     contenus["🔔・choisir-ses-rôles"] = (
-        "# 🔔 Tes notifications\n\nAppuie sur un bouton pour recevoir (ou ne plus recevoir) une mention :\n"
+        "## 🔔 Tes notifications\n\nAppuie sur un bouton pour recevoir (ou ne plus recevoir) une mention :\n"
         "🔔 **Notif pronos** : quand les pronos du jour sont publiés\n"
         "📊 **Notif résultats** : quand les résultats tombent\n\nRe-appuie pour enlever le rôle.", BoutonsRoles())
     for nom, (texte, vue) in contenus.items():
