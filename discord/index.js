@@ -3,6 +3,7 @@
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials } from 'discord.js';
 import { COMMANDES, ctxPrefixe, ctxSlash, PREFIXE, slashJSON } from './commandes.js';
 import { enAttente } from './migrations.js';
+import { fermer, ouvrir } from './tickets.js';
 import { ROLES } from './plan.js';
 import { etat, lireToken, log } from './outils.js';
 
@@ -32,6 +33,10 @@ function nouveauClient(lireMessages) {
       if (inter.isChatInputCommand()) {
         const cmd = COMMANDES.find((x) => x.nom === inter.commandName);
         if (cmd) await cmd.faire(ctxSlash(inter));
+      } else if (inter.isButton() && inter.customId === 'ticket:ouvrir') {
+        await ouvrir(inter);
+      } else if (inter.isButton() && inter.customId.startsWith('ticket:fermer')) {
+        await fermer(inter, inter.customId === 'ticket:fermer_ok');
       } else if (inter.isButton() && inter.customId.startsWith('role:')) {
         const cle = inter.customId.slice(5);
         const role = inter.guild.roles.cache.get(etat.roles?.[cle]) ?? inter.guild.roles.cache.find((r) => r.name === ROLES.find((x) => x.cle === cle)?.nom);

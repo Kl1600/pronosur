@@ -5,7 +5,7 @@ import { ANCIENS_NOMS, NOM_SERVEUR, PLAN, ROLES, SALONS_PAR_DEFAUT } from './pla
 import { messagesFixes, V2 } from './messages.js';
 import { etat, log, sauver } from './outils.js';
 
-function droits(acces, g, roles, moi) {
+export function droits(acces, g, roles, moi) {
   const tous = g.roles.everyone.id;
   const bot = { id: moi.id, allow: [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.AttachFiles, P.ManageMessages, P.ReadMessageHistory, P.Connect] };
   const modoLit = { id: roles.modo.id, allow: [P.ViewChannel, P.ReadMessageHistory] };
@@ -36,7 +36,7 @@ function droits(acces, g, roles, moi) {
   }
 }
 
-const trouver = (g, nom, types) => g.channels.cache.find((c) => c.name === nom && types.includes(c.type));
+export const trouver = (g, nom, types) => g.channels.cache.find((c) => c.name === nom && types.includes(c.type));
 
 export async function construire(g) {
   log(`Construction du serveur « ${g.name} » (${g.id})`);
@@ -85,6 +85,7 @@ export async function construire(g) {
     } else {
       await categorie.edit({ permissionOverwrites: ow, position: posCat });
     }
+    if (cat.cle) (etat.categories ??= {})[cat.cle] = categorie.id;
     for (const [pos, s] of cat.salons.entries()) {
       const vocal = s.acces === 'vocal';
       const type = vocal ? ChannelType.GuildVoice : ChannelType.GuildText;

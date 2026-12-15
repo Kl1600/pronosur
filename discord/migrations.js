@@ -5,6 +5,7 @@
 import { ChannelType } from 'discord.js';
 import { construire, publierMessages, renommer, salonsActuels } from './construire.js';
 import { etat, log, sauver } from './outils.js';
+import { creerCategorieTickets } from './tickets.js';
 
 export const MIGRATIONS = [
   {
@@ -29,6 +30,13 @@ export const MIGRATIONS = [
     async faire(g) {
       await g.channels.fetch();
       return renommer(g, (c) => c.type === ChannelType.GuildCategory);
+    },
+  },
+  {
+    n: 4,
+    titre: 'Catégorie Tickets (pour /ticket)',
+    async faire(g) {
+      await creerCategorieTickets(g);
     },
   },
 ];

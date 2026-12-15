@@ -52,6 +52,7 @@ export const PLAN = [
     { cle: 'vocal_match', nom: '🔊 Match en direct', acces: 'vocal' },
     { cle: 'vocal_discussion', nom: '🔊 Discussion', acces: 'vocal' },
   ] },
+  { cle: 'tickets', nom: 'Tickets', acces: 'staff', salons: [] },
   { nom: 'Staff', acces: 'staff', salons: [
     { cle: 'staff', nom: '🛡️・staff', acces: 'staff', sujet: 'Entre fondateurs et modos' },
     { cle: 'logs', nom: '🤖・logs-bot', acces: 'staff', sujet: 'Journal du bot' },

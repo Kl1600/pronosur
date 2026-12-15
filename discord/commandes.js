@@ -5,6 +5,7 @@ import { bouton, carte, section, V2 } from './messages.js';
 import { appliquer, enAttente, version } from './migrations.js';
 import { COULEURS, ROLES } from './plan.js';
 import { etat } from './outils.js';
+import { panneau } from './tickets.js';
 
 export const PREFIXE = '+';
 
@@ -74,6 +75,13 @@ export const COMMANDES = [
     },
   },
   {
+    nom: 'ticket', description: 'Envoyer le panneau des tickets dans ce salon', admin: true,
+    async faire(ctx) {
+      await ctx.salon.send({ flags: V2, components: [panneau()], allowedMentions: { parse: [] } });
+      return ctx.repondre({ texte: '✅ Panneau des tickets envoyé.', prive: true });
+    },
+  },
+  {
     nom: 'update', description: 'Appliquer les mises à jour du serveur demandées (rien d\'autre n\'est touché)', admin: true,
     async faire(ctx) {
       const attente = enAttente();
@@ -104,7 +112,7 @@ const contenu = ({ texte: t, components, prive }, ephemere) => ({
 
 export function ctxSlash(inter) {
   return {
-    client: inter.client, g: inter.guild, membre: inter.member, prefixe: false, reste: '',
+    client: inter.client, g: inter.guild, membre: inter.member, salon: inter.channel, prefixe: false, reste: '',
     option: (n) => inter.options.get(n)?.value ?? null,
     membreOption: async (n) => inter.options.getMember(n),
     attendre: () => inter.deferReply({ flags: MessageFlags.Ephemeral }),
@@ -116,7 +124,7 @@ export function ctxSlash(inter) {
 
 export function ctxPrefixe(msg, reste) {
   return {
-    client: msg.client, g: msg.guild, membre: msg.member, prefixe: true, reste,
+    client: msg.client, g: msg.guild, membre: msg.member, salon: msg.channel, prefixe: true, reste,
     option: () => null,
     membreOption: async () => msg.mentions.members.first() ?? null,
     attendre: () => msg.channel.sendTyping().catch(() => {}),
