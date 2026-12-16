@@ -210,6 +210,10 @@ def _une_condition(t, match):
     brut = t0.lower().replace(",", ".")
     # buts (plus / moins de N,5) — pour le match ou pour une équipe
     m = re.search(r"(plus de|over|\+|moins de|under|-)\s*(\d+(?:[.,]5)?)\s*(buts?|goals?)?", brut)
+    apres = brut[m.end():].strip(" .") if m else ""
+    # « plus de 17,5 tirs », « plus de 9,5 corners » : ce ne sont pas des buts
+    if m and apres and not apres.startswith(("but", "goal", "dans le match", "au total")):
+        m = None
     if m and ("but" in brut or "goal" in brut or "over" in brut or "under" in brut or m.group(1) in ("plus de", "moins de")):
         n = _nombre(m.group(2))
         if n != int(n):  # seulement les lignes en ,5 (pas de remboursement possible)

@@ -38,7 +38,7 @@ except Exception:  # sans Pillow : annonces en texte seul
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_ETAT = os.path.join(DOSSIER, "etat_canal.json")
-CANAL_DEFAUT = "@rlpronoofficiel"
+CANAL_DEFAUT = "@avisfootofficiel"  # ancien nom : @rlpronoofficiel
 PIED = "\n\n<i>🔞 Aucun pari n'est sûr. Jouez avec modération.</i>"
 
 
@@ -285,9 +285,12 @@ def jour_soiree(quand=None):
 
 
 def le_jour(etat, j):
+    """Un groupe de pronos : un jour (/pronoajd, clé « 2026-12-16 ») ou une sélection du site (clé « sel-… »)."""
     d = etat["jours"].setdefault(j, {"items": [], "panneaux": [], "n": 0})
-    for vieux in sorted(etat["jours"])[:-14]:  # on garde deux semaines
-        etat["jours"].pop(vieux, None)
+    d.setdefault("cree", datetime.now().strftime("%Y-%m-%d"))
+    limite = (datetime.now() - timedelta(days=14)).strftime("%Y-%m-%d")
+    for k in [k for k, v in etat["jours"].items() if (v.get("cree") or k[:10]) < limite]:
+        etat["jours"].pop(k, None)  # on garde deux semaines
     return d
 
 
@@ -380,6 +383,8 @@ def boutons_panneau(etat, j):
 
 def maj_panneaux(etat, j):
     """Met à jour tous les panneaux ouverts de ce jour (chez chaque associé)."""
+    if j.startswith("sel-"):
+        return  # sélection du site : pas de panneau Telegram
     d = le_jour(etat, j)
     t, b = texte_panneau(etat, j), json.dumps({"inline_keyboard": boutons_panneau(etat, j)})
     garder = []
@@ -451,7 +456,9 @@ def regler(etat, j, it, res, auto=False):
         regles = [x for x in d["items"] if x["resultat"] in ("gagne", "perdu")]
         if not reste and len(regles) >= 2 and not d.get("bilan_publie"):
             g = [x for x in regles if x["resultat"] == "gagne"]
-            t = f"📊 <b>Bilan de la soirée</b> : {len(g)}/{len(regles)} ✅"
+            quoi = f"Bilan de la sélection « {e(d['titre'])} »" if d.get("titre") else (
+                "Bilan de la sélection" if j.startswith("sel-") else "Bilan de la soirée")
+            t = f"📊 <b>{quoi}</b> : {len(g)}/{len(regles)} ✅"
             if all(x.get("cote") for x in regles):
                 u = sum(x["cote"] - 1 for x in g) - (len(regles) - len(g))
                 t += f"  ({u:+.2f} u avec une mise de 1 par prono)"
@@ -468,6 +475,97 @@ def regler(etat, j, it, res, auto=False):
 
 
 VERIF = {"t": 0}
+D_SELECTIONS = os.path.join(DOSSIER, "selections_attente")
+
+
+def boutons_resultat(j, it):
+    """Boutons pour mettre à la main le résultat d'un prono (sélections du site)."""
+    return [[{"text": "✅ Gagné", "callback_data": f"s:g:{j}:{it['id']}"},
+             {"text": "❌ Perdu", "callback_data": f"s:p:{j}:{it['id']}"},
+             {"text": "↩️ Remboursé", "callback_data": f"s:r:{j}:{it['id']}"}]]
+
+
+def demander_resultat(etat, j, it, pourquoi):
+    """Prévient les admins qu'un prono doit être réglé à la main (boutons pour une sélection)."""
+    t = f"{pourquoi}\n<b>{e(it['match'])}</b> · {e(it['pari'])}"
+    for a in etat["admins"]:
+        if j.startswith("sel-"):
+            envoyer(a, t + "\nRésultat :", boutons_resultat(j, it))
+        else:
+            envoyer(a, t + "\nMets le résultat avec les boutons de /pronoajd.")
+
+
+def bouton_selection(etat, q):
+    _, action, j, i = q["data"].split(":")
+    rep = lambda t: tg("answerCallbackQuery", {"callback_query_id": q["id"], "text": t})
+    d = etat["jours"].get(j)
+    it = next((x for x in (d or {}).get("items", []) if str(x["id"]) == i), None)
+    if not it:
+        return rep("Prono introuvable (sélection trop ancienne ?)")
+    res = {"g": "gagne", "p": "perdu", "r": "rembourse"}[action]
+    if it["resultat"] == res:
+        return rep("C'est déjà noté")
+    rep("Noté" + (" et annoncé dans le canal" if etat.get("auto", True) and it["resultat"] is None else ""))
+    regler(etat, j, it, res)
+    tg("editMessageText", {"chat_id": q["message"]["chat"]["id"], "message_id": q["message"]["message_id"],
+                           "parse_mode": "HTML", "text": f"{STATUT[res]} <b>{e(it['match'])}</b> · {e(it['pari'])} : résultat enregistré."})
+
+
+def texte_selection(d):
+    """Message publié dans le canal quand une sélection est validée sur le site."""
+    t = [f"⚽🔥 <b>{e(d.get('titre') or 'LES PRONOS DU JOUR')}</b> 🔥⚽", ""]
+    for it in d["items"]:
+        s = it.get("suivi") or {}
+        heure = f" · {s['coup_envoi'][11:16]}" if s.get("coup_envoi") else ""
+        t.append(f"🎯 <b>{e(it['match'])}</b>{heure}")
+        t.append(f"➡️ {e(it['pari'])}" + (f" · cote {it['cote']:.2f}" if it.get("cote") else ""))
+        t.append("")
+    t.append("On revient après les matchs avec les résultats ✅❌")
+    return "\n".join(t) + PIED
+
+
+def importer_selections(etat):
+    """Sélections validées sur le site : publiées dans le canal, puis suivies comme les pronos du jour."""
+    if not os.path.isdir(D_SELECTIONS):
+        return
+    for nom in sorted(os.listdir(D_SELECTIONS)):
+        if not nom.endswith(".json") or nom.startswith("."):
+            continue
+        f = os.path.join(D_SELECTIONS, nom)
+        try:
+            with open(f, encoding="utf-8") as fh:
+                sel = json.load(fh)
+        except Exception:
+            log("Sélection illisible :", nom)
+            os.replace(f, f + ".erreur")
+            continue
+        cle = "sel-" + nom[:-5]
+        if cle in etat["jours"]:
+            os.remove(f)
+            continue
+        d = le_jour(etat, cle)
+        d["titre"] = (sel.get("titre") or "").strip()
+        for p in sel.get("pronos") or []:
+            ajouter_prono(etat, cle, {"match": p["match"], "pari": p["pari"], "cote": p.get("cote")})
+        r = tg("sendMessage", {"chat_id": CANAL, "parse_mode": "HTML", "text": texte_selection(d),
+                               "disable_web_page_preview": "true"})
+        d["publie"] = bool(r.get("ok"))
+        if r.get("ok"):
+            d["message"] = r["result"]["message_id"]
+        sauver_etat(etat)
+        os.remove(f)
+        suivis = sum(1 for it in d["items"] if it.get("suivi"))
+        log(f"Sélection {cle} : {len(d['items'])} pronos, {suivis} suivis automatiquement, publiée : {d['publie']}")
+        lignes = [f"{'🔎' if it.get('suivi') else '⚠️'} {e(it['match'])} · {e(it['pari'])}"
+                  + ("" if it.get("suivi") else f" ({e(it.get('souci') or 'pas suivi')} : résultat à la main)") for it in d["items"]]
+        for it in d["items"]:
+            if not it.get("suivi"):
+                demander_resultat(etat, cle, it, f"⚠️ Je ne peux pas suivre ce prono tout seul ({e(it.get('souci') or 'pas suivi')}) : "
+                                               "mets le résultat après le match.")
+        for a in etat["admins"]:
+            envoyer(a, ("✅ Sélection publiée dans le canal" if d["publie"]
+                        else f"⚠️ Sélection reçue du site mais pas publiée ({e(r.get('description'))})")
+                    + (f" : <b>{e(d['titre'])}</b>" if d["titre"] else "") + "\n" + "\n".join(lignes))
 
 
 def verifier_suivis(etat, intervalle=90):
@@ -487,6 +585,7 @@ def verifier_suivis(etat, intervalle=90):
             if maintenant > ke + timedelta(hours=12):
                 s["abandon"] = True
                 maj_panneaux(etat, j)
+                demander_resultat(etat, j, it, "⚠️ Pas de résultat trouvé 12 h après le match.")
                 continue
             try:
                 m = suivi_auto.lire_match(s["slug"], s["id"])
@@ -496,8 +595,7 @@ def verifier_suivis(etat, intervalle=90):
             if m["annule"]:
                 s["abandon"] = True
                 maj_panneaux(etat, j)
-                for a in etat["admins"]:
-                    envoyer(a, f"⚠️ {e(it['match'])} : {e(m['detail'])} (reporté ou annulé ?). Mets le résultat avec les boutons de /pronoajd.")
+                demander_resultat(etat, j, it, f"⚠️ Match {e(m['detail'])} (reporté ou annulé ?).")
                 continue
             if not m["fini"]:
                 continue  # on attend la fin du match pour régler et annoncer
@@ -507,9 +605,8 @@ def verifier_suivis(etat, intervalle=90):
                     s["alerte"] = s["abandon"] = True
                     s["score"], s["fini"], s["ligue"], s["logos"] = m["score"], True, m.get("ligue"), m.get("logos")
                     maj_panneaux(etat, j)
-                    for a in etat["admins"]:
-                        envoyer(a, f"🤔 {e(it['match'])} ({e(it['pari'])}) : fini {m['score'][0]}-{m['score'][1]}, mais je ne peux "
-                                   "pas trancher (joueur introuvable sur la feuille de match ?). Mets le résultat avec les boutons de /pronoajd.")
+                    demander_resultat(etat, j, it, f"🤔 Match fini {m['score'][0]}-{m['score'][1]}, mais je ne peux pas trancher "
+                                                   "(joueur introuvable sur la feuille de match ?).")
                 continue
             s["score"], s["fini"], s["ligue"], s["logos"] = m["score"], m["fini"], m.get("ligue"), m.get("logos")
             log(f"Suivi : {it['match']} / {it['pari']} -> {'gagné' if v else 'perdu'} ({m['score'][0]}-{m['score'][1]}, {m['detail']})")
@@ -784,6 +881,10 @@ def traiter_message(etat, msg):
 
 def traiter_bouton(etat, q):
     uid = q["from"]["id"]
+    if (q.get("data") or "").startswith("s:"):
+        if not est_admin(etat, uid):
+            return tg("answerCallbackQuery", {"callback_query_id": q["id"], "text": "Réservé aux admins."})
+        return bouton_selection(etat, q)
     if (q.get("data") or "").startswith("j:"):
         if not est_admin(etat, uid):
             return tg("answerCallbackQuery", {"callback_query_id": q["id"], "text": "Réservé aux admins."})
@@ -848,6 +949,10 @@ def main():
                 except Exception:
                     log("Erreur :", traceback.format_exc())
             publier_programmes(etat)
+            try:
+                importer_selections(etat)
+            except Exception:
+                log("Sélections du site : erreur", traceback.format_exc())
             try:
                 verifier_suivis(etat)
             except Exception:

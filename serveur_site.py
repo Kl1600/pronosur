@@ -29,7 +29,9 @@ DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_ETAT = os.path.join(DOSSIER, "etat.json")
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_PRONOS_SITE = os.path.join(DOSSIER, "pronos_site.json")
-F_PARIES = os.path.join(DOSSIER, "paries.json")  # matchs cochés « j'ai parié » sur le site : {clé: date}
+F_PARIES = os.path.join(DOSSIER, "paries.json")
+# sélections de pronos validées sur le site, en attente de publication par le bot du canal (bot_canal.py)
+D_SELECTIONS = os.path.join(DOSSIER, "selections_attente")  # matchs cochés « j'ai parié » sur le site : {clé: date}
 SITE = os.path.join(DOSSIER, "site", "dist")
 PORT = int(os.environ.get("PORT_SITE", "8777"))
 VERROU = threading.Lock()
@@ -180,11 +182,44 @@ class Gestion(BaseHTTPRequestHandler):
             contenu = f.read()
         self.repondre(200, contenu, mimetypes.guess_type(fichier)[0] or "application/octet-stream")
 
+    def selection(self):
+        """Sélection de pronos validée sur le site : déposée pour le bot du canal, qui la publie sur Telegram."""
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 50000)
+            d = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            pronos = []
+            for x in (d.get("pronos") or [])[:20]:
+                match, pari = str(x.get("match") or "").strip()[:120], str(x.get("pari") or "").strip()[:200]
+                if not match or not pari:
+                    continue
+                try:
+                    cote = round(float(str(x.get("cote") or "").replace(",", ".")), 2) or None
+                except ValueError:
+                    cote = None
+                pronos.append({"match": match, "pari": pari, "cote": cote if cote and cote > 1 else None,
+                               "coup_envoi": str(x.get("coup_envoi") or "")[:16] or None,
+                               "competition": str(x.get("competition") or "")[:60] or None})
+            titre = str(d.get("titre") or "").strip()[:80]
+        except Exception:
+            return self.repondre(400, {"erreur": "Demande invalide."})
+        if not pronos:
+            return self.repondre(400, {"erreur": "Aucun prono dans la sélection."})
+        os.makedirs(D_SELECTIONS, exist_ok=True)
+        nom = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        tmp = os.path.join(D_SELECTIONS, f".{nom}.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"titre": titre, "pronos": pronos, "cree": datetime.now().strftime("%Y-%m-%d %H:%M")}, f, ensure_ascii=False)
+        os.replace(tmp, os.path.join(D_SELECTIONS, f"{nom}.json"))
+        return self.repondre(200, {"ok": True, "n": len(pronos)})
+
     def do_POST(self):
         # refuse les requêtes venant d'autres sites ouverts dans le navigateur
         origine = self.headers.get("Origin")
-        if origine and not origine.startswith(("http://localhost:", "http://127.0.0.1:")):
+        meme_site = origine and origine.split("://", 1)[-1] == (self.headers.get("X-Forwarded-Host") or "").split(",")[0].strip()
+        if origine and not meme_site and not origine.startswith(("http://localhost:", "http://127.0.0.1:")):
             return self.repondre(403, {"erreur": "Origine refusée."})
+        if self.path == "/api/selection":
+            return self.selection()
         if self.path == "/api/parie":
             try:
                 n = min(int(self.headers.get("Content-Length") or 0), 2000)
