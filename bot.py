@@ -435,6 +435,7 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
     etat["suivi_conseils"] = paris.suivi(etat["historique"])
     etat["suivi_surs"] = paris.suivi_surs(etat["historique"])
     etat["suivi_joueurs"] = paris.suivi_joueurs(etat["historique"])
+    etat["suivi_audacieux"] = paris.suivi_audacieux(etat["historique"])
     etat["test_surs"] = REGLAGES.get("_test_surs")
     max_m = float(cfg.get("poids_marche_max", 0.5))
     etat["poids"]["marche"] = min(etat["poids"].get("marche", max_m), max_m)
@@ -497,11 +498,14 @@ def maj_betclic(etat, cfg):
 
 def stats_attendues(lg, dom, ext):
     """Tirs, tirs cadrés, corners et cartons attendus [domicile, extérieur] pour un match (modele_stats.py)."""
-    out = {}
+    out, ligue = {}, {}
     for st, moy in (STATS_MATCH.get(lg) or {}).items():
         v = modele_stats.attendus(moy, dom, ext)
         if v:
             out[st] = v
+            ligue[st] = [round(moy["dom"], 2), round(moy["ext"], 2)]  # moyennes de la ligue, pour comparer
+    if out:
+        out["_ligue"] = ligue
     return out or None
 
 
@@ -737,6 +741,17 @@ def recalculer(m, etat):
             x["cote_betclic"] = cote_betclic(x["cle"], m)
             if x["cote_betclic"]:
                 x["explication"] += f" Cote Betclic : {x['cote_betclic']:.2f}."
+        # paris audacieux : plus risqués, mais chacun appuyé sur un argument concret du match
+        try:
+            deja = {x["cle"] for x in (m.get("paris_surs") or []) + (m.get("joueurs_cles") or [])}
+            resumes = {c: fiche.resume_equipe(st.get(c)) for c in ("dom", "ext")}
+            m["paris_audacieux"] = paris.paris_audacieux(m, REGLAGES, resumes, deja)
+            for x in m["paris_audacieux"]:
+                x["cote_betclic"] = cote_betclic(x["cle"], m)
+                if x["cote_betclic"]:
+                    x["explication"] += f" Cote Betclic : {x['cote_betclic']:.2f}."
+        except Exception:
+            log("Paris audacieux : calcul impossible", traceback.format_exc())
         # explication de tous les paris calculés (le site l'affiche quand on clique sur un pari)
         m["explications"] = {}
         for x in paris.tous_les_paris(m, REGLAGES):
@@ -837,7 +852,7 @@ def noter_conseil(m):
             detail_espn(m)
         except Exception:
             log("Détail du match indisponible :", traceback.format_exc().splitlines()[-1])
-        for x in (m.get("paris_surs") or []) + (m.get("joueurs_cles") or []):
+        for x in (m.get("paris_surs") or []) + (m.get("joueurs_cles") or []) + (m.get("paris_audacieux") or []):
             if x.get("gagne") is None:
                 try:
                     g = paris.gagne_detail(x["cle"], m["resultat_detail"])

@@ -110,6 +110,7 @@ def etat_public():
         "suivi_surs": etat.get("suivi_surs") or {},
         "test_surs": etat.get("test_surs"),
         "suivi_joueurs": etat.get("suivi_joueurs") or {},
+        "suivi_audacieux": etat.get("suivi_audacieux") or {},
         "meta": etat.get("meta"),
         "bilan_avis": chat.bilan_avis(DOSSIER, etat.get("historique") or []),
     }
