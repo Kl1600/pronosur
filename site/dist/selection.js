@@ -34,57 +34,52 @@
     b.append(
       el("span", {}, `📋 ${items.size} prono${items.size > 1 ? "s" : ""} sélectionné${items.size > 1 ? "s" : ""}`),
       el("button", { class: "afsel-lien", onclick: () => window.AFsel.vider() }, "Vider"),
-      el("button", { class: "afsel-ok", onclick: fenetre }, "Valider la sélection"),
+      el("button", { class: "afsel-ok", onclick: fenetre }, "Valider"),
     );
   }
 
-  // ---- fenêtre de validation : chaque prono est modifiable avant l'envoi
+  // ---- fenêtre de validation : le message qui partira sur Telegram, modifiable, puis « Valider »
+  function texteMessage() {
+    const l = ["⚽🔥 LES PRONOS DU JOUR 🔥⚽", ""];
+    for (const x of items.values()) {
+      const h = x.coup_envoi ? ` · ${x.coup_envoi.slice(11, 16)}` : "";
+      l.push(`🎯 ${x.match}${h}`, `➡️ ${x.pari}${x.cote ? ` · cote ${Number(x.cote).toFixed(2)}` : ""}`, "");
+    }
+    l.push("On revient après les matchs avec les résultats ✅❌");
+    return l.join("\n");
+  }
+
   function fenetre() {
     const fond = el("div", { class: "afsel-fond", onclick: (e) => { if (e.target === fond) fond.remove(); } });
-    const titre = el("input", { class: "afsel-titre", placeholder: "LES PRONOS DU JOUR", maxlength: "80", "aria-label": "Titre du message" });
-    const liste = el("div", { class: "afsel-liste" });
-    const lignes = [];
-    for (const [k, x] of items) {
-      const match = el("input", { value: x.match, "aria-label": "Match", maxlength: "120" });
-      const pari = el("input", { value: x.pari, "aria-label": "Pari", maxlength: "200" });
-      const cote = el("input", { value: x.cote ? Number(x.cote).toFixed(2) : "", placeholder: "cote", inputmode: "decimal", "aria-label": "Cote", class: "afsel-cote" });
-      const ligne = el("div", { class: "afsel-ligne" }, match, pari, cote);
-      const suppr = el("button", { class: "afsel-suppr", title: "Retirer", "aria-label": "Retirer ce prono",
-        onclick: () => { ligne.remove(); lignes.splice(lignes.findIndex((l) => l.k === k), 1); } }, "✕");
-      ligne.append(suppr);
-      lignes.push({ k, x, match, pari, cote });
-      liste.append(ligne);
-    }
+    const zone = el("textarea", { class: "afsel-texte", rows: "14", "aria-label": "Message à publier", maxlength: "3500" });
+    zone.value = texteMessage();
     const erreur = el("p", { class: "afsel-erreur" });
-    const envoyer = el("button", { class: "afsel-ok", onclick: async () => {
+    const valider = el("button", { class: "afsel-ok", onclick: async () => {
       erreur.textContent = "";
-      const pronos = lignes.map((l) => ({ match: l.match.value.trim(), pari: l.pari.value.trim(), cote: l.cote.value.trim(),
-        coup_envoi: l.x.coup_envoi, competition: l.x.competition })).filter((p) => p.match && p.pari);
-      if (!pronos.length) { erreur.textContent = "La sélection est vide."; return; }
-      envoyer.disabled = true; envoyer.textContent = "Envoi…";
+      const texte = zone.value.trim();
+      if (!texte) { erreur.textContent = "Le message est vide."; return; }
+      valider.disabled = true; valider.textContent = "Envoi…";
       try {
         const r = await fetch("/api/selection", { method: "POST", credentials: "same-origin",
-          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titre: titre.value.trim(), pronos }) });
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texte, pronos: [...items.values()] }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.erreur || `erreur ${r.status}`);
         fond.remove();
         window.AFsel.vider();
-        message(`✅ Sélection envoyée : le bot la publie sur Telegram dans quelques secondes (${pronos.length} prono${pronos.length > 1 ? "s" : ""}).`);
+        message("✅ Envoyé : le bot publie le message sur Telegram dans quelques secondes.");
       } catch (e) {
         erreur.textContent = `Envoi impossible : ${e.message}`;
-        envoyer.disabled = false; envoyer.textContent = "Publier sur Telegram";
+        valider.disabled = false; valider.textContent = "Valider";
       }
-    } }, "Publier sur Telegram");
-    const boite = el("div", { class: "afsel-boite", role: "dialog", "aria-modal": "true", "aria-label": "Valider la sélection" },
-      el("h2", {}, "Valider la sélection"),
-      el("p", { class: "afsel-aide" }, "Corrige les pronos si besoin (texte du pari, cote), puis publie. Le bot suivra chaque match, annoncera les résultats et le bilan quand tout sera fini."),
-      el("label", {}, "Titre du message (facultatif)", titre),
-      el("div", { class: "afsel-entete" }, el("span", {}, "Match"), el("span", {}, "Pari"), el("span", {}, "Cote")),
-      liste, erreur,
-      el("div", { class: "afsel-actions" }, el("button", { class: "afsel-lien", onclick: () => fond.remove() }, "Annuler"), envoyer));
+    } }, "Valider");
+    const boite = el("div", { class: "afsel-boite", role: "dialog", "aria-modal": "true", "aria-label": "Message à publier" },
+      el("h2", {}, "Message à publier"),
+      el("p", { class: "afsel-aide" }, "Modifie le texte si tu veux, puis valide."),
+      zone, erreur,
+      el("div", { class: "afsel-actions" }, el("button", { class: "afsel-lien", onclick: () => fond.remove() }, "Annuler"), valider));
     fond.append(boite);
     document.body.append(fond);
-    titre.focus();
+    zone.focus();
   }
 
   function message(t) {

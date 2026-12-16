@@ -547,7 +547,8 @@ def importer_selections(etat):
         d["titre"] = (sel.get("titre") or "").strip()
         for p in sel.get("pronos") or []:
             ajouter_prono(etat, cle, {"match": p["match"], "pari": p["pari"], "cote": p.get("cote")})
-        r = tg("sendMessage", {"chat_id": CANAL, "parse_mode": "HTML", "text": texte_selection(d),
+        texte = e(sel["texte"]) + PIED if sel.get("texte") else texte_selection(d)  # le message validé sur le site
+        r = tg("sendMessage", {"chat_id": CANAL, "parse_mode": "HTML", "text": texte,
                                "disable_web_page_preview": "true"})
         d["publie"] = bool(r.get("ok"))
         if r.get("ok"):

@@ -200,6 +200,7 @@ class Gestion(BaseHTTPRequestHandler):
                                "coup_envoi": str(x.get("coup_envoi") or "")[:16] or None,
                                "competition": str(x.get("competition") or "")[:60] or None})
             titre = str(d.get("titre") or "").strip()[:80]
+            texte = str(d.get("texte") or "").strip()[:3500]  # message tel que validé (et modifié) sur le site
         except Exception:
             return self.repondre(400, {"erreur": "Demande invalide."})
         if not pronos:
@@ -208,7 +209,7 @@ class Gestion(BaseHTTPRequestHandler):
         nom = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         tmp = os.path.join(D_SELECTIONS, f".{nom}.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"titre": titre, "pronos": pronos, "cree": datetime.now().strftime("%Y-%m-%d %H:%M")}, f, ensure_ascii=False)
+            json.dump({"titre": titre, "texte": texte, "pronos": pronos, "cree": datetime.now().strftime("%Y-%m-%d %H:%M")}, f, ensure_ascii=False)
         os.replace(tmp, os.path.join(D_SELECTIONS, f"{nom}.json"))
         return self.repondre(200, {"ok": True, "n": len(pronos)})
 
