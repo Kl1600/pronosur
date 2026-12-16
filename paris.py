@@ -23,6 +23,8 @@ import time
 from datetime import datetime
 
 import numpy as np
+
+import modele_stats
 import pandas as pd
 
 RHO = -0.08
@@ -495,6 +497,29 @@ def tous_les_paris(m, reglages=None):
         pz = _queue_normale(-abs(sd - se) / math.sqrt(2 * (sd + se)))
         fort, faible, cle = (D, E, "tirs_dom_plus") if sd >= se else (E, D, "tirs_ext_plus")
         a(cle, "Tirs", "tirs_compare", f"{fort} tire plus que {faible}", 1 - pz)
+    # tirs par équipe, tirs cadrés, corners, cartons (modele_stats.py : moyennes + loi binomiale négative,
+    # calibrée sur l'historique)
+    for st, (dv, ev) in (m.get("stats_attendues") or {}).items():
+        if st not in modele_stats.STATS:
+            continue
+        nom_st, court = modele_stats.STATS[st][2], modele_stats.STATS[st][3]
+        groupe = nom_st if st != "tirs" else "Tirs par équipe"
+        for qui, mu, nom in (("dom", dv, D), ("ext", ev, E), ("match", dv + ev, None)):
+            if qui == "match" and st == "tirs":
+                continue  # tirs du match : déjà calculés plus haut
+            base = int(math.floor(mu))
+            for n in range(max(0, base - 2), base + 3):
+                pp = modele_stats.proba_plus(st, mu, n + 0.5, total=qui == "match")
+                sujet = f"{nom} :" if nom else "Match :"
+                qui_txt = f"de {nom}" if nom else "dans le match"
+                expl = (f"Le bot attend {mu:.1f} {court} {qui_txt} : moyenne de ce que l'équipe produit et de ce que "
+                        f"l'adversaire concède sur un an, comparée à la moyenne de la ligue." if nom else
+                        f"Le bot attend {mu:.1f} {court} dans le match ({dv:.1f} pour {D}, {ev:.1f} pour {E}).")
+                a(f"st|{st}|{qui}|plus|{n}", groupe, f"stat_{st}", f"{sujet} plus de {n},5 {court}", pp)
+                out[-1]["explication"] = expl
+                if n >= 1:
+                    a(f"st|{st}|{qui}|moins|{n}", groupe, f"stat_{st}", f"{sujet} moins de {n},5 {court}", 1 - pp)
+                    out[-1]["explication"] = expl
     # joueurs : buteur, passeur, joueur décisif, duel (même méthode que le site)
     facteurs = {x.get("joueur"): ((x.get("vs_style") or {}).get("facteur") or 1.0)
                 for x in ((m.get("confrontations") or {}).get("attaquants") or [])}
@@ -540,13 +565,15 @@ def paris_surs(m, reglages=None, seuil=SEUIL_SUR):
             continue  # tirs : seulement « plus de 24,5 tirs » et au-dessus, et seulement si c'est très probable
         if x["cle"] in TROP_EVIDENTS:
             continue
+        if x["cle"].startswith("st|") and ("|moins|" in x["cle"] or x["p"] > 0.85):
+            continue  # stats de match dans les paris sûrs : seulement des « plus de » qui ne sont pas évidents
         if seuil <= x["p"] <= PLAFOND_SUR and (x["question"] not in meilleurs or x["p"] > meilleurs[x["question"]]["p"]):
             meilleurs[x["question"]] = x
     # un seul pari par famille (résultat, nombre de buts, qui marque, premier but, tirs, joueur) :
     # sinon tous les matchs affichent les mêmes paris (favori ne perd pas, favori marque, favori marque en 1er…)
     par_famille = {}
     for x in sorted(meilleurs.values(), key=lambda x: -x["p"]):
-        f = famille(x["question"])
+        f = "stats" if x["cle"].startswith("st|") else famille(x["question"])  # au plus une stat de match
         if f not in par_famille:
             par_famille[f] = x
     out = sorted(par_famille.values(), key=lambda x: -x["p"])
@@ -562,8 +589,10 @@ def famille(question):
         return "buts"
     if question in ("btts", "buts_dom", "buts_ext"):
         return "marque"
-    if question.startswith("tirs"):
+    if question.startswith("tirs") or question == "stat_tirs":
         return "tirs"
+    if question.startswith("stat_"):
+        return question[5:]  # cadres, corners, cartons
     if question == "premier":
         return "premier"
     return "joueur"
@@ -592,6 +621,13 @@ def gagne_detail(cle, r):
     if not sc:
         return None
     h, a_ = int(sc[0]), int(sc[1])
+    if cle.startswith("st|"):  # st|stat|dom/ext/match|plus/moins|n
+        _, st, qui, sens, n = cle.split("|")
+        v = r.get(st)
+        if not v:
+            return None
+        x = v[0] if qui == "dom" else v[1] if qui == "ext" else v[0] + v[1]
+        return x > int(n) if sens == "plus" else x <= int(n)
     base = gagne(cle, sc) if not cle.startswith(("dom_", "ext_", "mt", "premier", "tirs", "but|", "passe|", "decisif|", "duel", "dc_12")) else None
     if base is not None:
         return bool(base)

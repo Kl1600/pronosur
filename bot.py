@@ -9,6 +9,7 @@ Tourne en continu :
   - chaque matin : publie le bilan des matchs de la veille
   - en permanence : répond à vos commandes en message privé (/prono, /matchs, /stats...)
 """
+import glob
 import html
 import json
 import math
@@ -30,6 +31,7 @@ import source_fdorg
 import source_oddsapi
 import joueurs
 import meta
+import modele_stats
 import moteur
 import paris
 import threading
@@ -206,6 +208,8 @@ def cle_match(r):
 
 MODELES = {}
 TIRS = {}
+STATS_MATCH = {}  # ligue -> {stat: moyennes par équipe} (tirs, tirs cadrés, corners, cartons : modele_stats.py)
+ENTRAINEMENT_STATS = {"ts": 0}
 DERNIER_MATCH = {}  # équipe -> (date du dernier match, championnat) : sert à retrouver les équipes en coupe
 REGLAGES = {}  # réglages appris pour chaque type de pari (voir paris.py)
 F_REGLAGES = os.path.join(DOSSIER, "reglages_paris.json")
@@ -260,6 +264,14 @@ BUTS_SAISON = {}  # équipe -> buts marqués en championnat cette saison (sert �
 
 
 def maj_complete(etat, cfg, forcer_entrainement=False):
+    if time.time() - ENTRAINEMENT_STATS["ts"] > 24 * 3600 and not ENTRAINEMENT_STATS.get("en_cours"):
+        def _entrainer():
+            ENTRAINEMENT_STATS["en_cours"] = True
+            try:
+                entrainer_stats()
+            finally:
+                ENTRAINEMENT_STATS["en_cours"] = False
+        threading.Thread(target=_entrainer, daemon=True).start()  # en arrière-plan : ne bloque pas le bot
     extra = cfg.get("ligues_extra", ["USA", "BRA"])
     modele = cfg.get("ligues_modele", LIGUES_MODELE)
     espn = cfg.get("ligues_espn", list(moteur.LIGUES_ESPN))
@@ -319,6 +331,11 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
                 TIRS[lg] = moteur.stats_tirs(res, pd.Timestamp(datetime.now()))
             except Exception:
                 TIRS[lg] = None
+            try:
+                STATS_MATCH[lg] = {st: modele_stats.moyennes(res, pd.Timestamp(datetime.now()), st)
+                                   for st in modele_stats.STATS}
+            except Exception:
+                STATS_MATCH[lg] = {}
             log(f"Modèle {lg} ré-entraîné sur {MODELES[lg]['n_matchs']} matchs ({time.time() - t0:.1f}s)")
         # 2. règlement des matchs terminés
         res_idx = {f"{lg}|{d.date()}|{h}|{a}": (r, hg, ag, i) for d, h, a, r, hg, ag, i in
@@ -334,6 +351,9 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
                         det["mt"] = [int(ligne["HTHG"]), int(ligne["HTAG"])]
                     if pd.notna(ligne.get("HS")) and pd.notna(ligne.get("AS")):
                         det["tirs"] = [int(ligne["HS"]), int(ligne["AS"])]
+                    for nom_det, (ch, ca) in (("cadres", ("HST", "AST")), ("corners", ("HC", "AC")), ("cartons", ("HY", "AY"))):
+                        if pd.notna(ligne.get(ch)) and pd.notna(ligne.get(ca)):
+                            det[nom_det] = [int(ligne[ch]), int(ligne[ca])]
                     if "tirs" in det or "mt" in det:
                         noter_conseil(h)
                 except Exception:
@@ -351,6 +371,9 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
                         det["mt"] = [int(ligne["HTHG"]), int(ligne["HTAG"])]
                     if pd.notna(ligne.get("HS")) and pd.notna(ligne.get("AS")):
                         det["tirs"] = [int(ligne["HS"]), int(ligne["AS"])]
+                    for nom_det, (ch, ca) in (("cadres", ("HST", "AST")), ("corners", ("HC", "AC")), ("cartons", ("HY", "AY"))):
+                        if pd.notna(ligne.get(ch)) and pd.notna(ligne.get(ca)):
+                            det[nom_det] = [int(ligne[ch]), int(ligne[ca])]
                     m["resultat_detail"] = det
                 except Exception:
                     pass
@@ -374,6 +397,7 @@ def maj_complete(etat, cfg, forcer_entrainement=False):
         m["p_modele"] = pr[0] if pr else None
         m["buts_attendus"] = [round(pr[1], 2), round(pr[2], 2)] if pr else None
         m["tirs_attendus"] = moteur.tirs_attendus(TIRS.get(r.Div), r.HomeTeam, r.AwayTeam)
+        m["stats_attendues"] = stats_attendues(r.Div, r.HomeTeam, r.AwayTeam)
         m["p_marche"] = moteur.proba_marche(r) or m.get("p_marche")
         m["cotes"] = moteur.meilleures_cotes(r) or m.get("cotes")
         fo = FORMES.get(r.Div)
@@ -471,6 +495,33 @@ def maj_betclic(etat, cfg):
     log(f"Cotes Betclic : {n} matchs sur {len(proches)} dans les 48 h (crédits restants : {source_oddsapi.ETAT.get('restant')})")
 
 
+def stats_attendues(lg, dom, ext):
+    """Tirs, tirs cadrés, corners et cartons attendus [domicile, extérieur] pour un match (modele_stats.py)."""
+    out = {}
+    for st, moy in (STATS_MATCH.get(lg) or {}).items():
+        v = modele_stats.attendus(moy, dom, ext)
+        if v:
+            out[st] = v
+    return out or None
+
+
+def entrainer_stats():
+    """Une fois par jour : ré-apprend la dispersion et la calibration des stats de match sur tout l'historique."""
+    if time.time() - ENTRAINEMENT_STATS["ts"] < 24 * 3600:
+        return
+    ENTRAINEMENT_STATS["ts"] = time.time()
+    fichiers = [f for f in glob.glob(os.path.join(DOSSIER, "data", "*_*.csv"))
+                if not os.path.basename(f).startswith(("NEW_", "ESPN_"))]
+    try:
+        t0 = time.time()
+        df = modele_stats.charger_csv(fichiers)
+        df = df[df.Date >= df.Date.max() - pd.Timedelta(days=3 * 365)]  # 3 saisons suffisent
+        modele_stats.entrainer(df, journal=lambda *a: log("Stats de match :", *a))
+        log(f"Stats de match : entraînement fini ({time.time() - t0:.0f}s)")
+    except Exception:
+        log("Stats de match : entraînement impossible", traceback.format_exc().splitlines()[-1])
+
+
 def cote_betclic(cle, m):
     """Cote Betclic d'un pari, s'il y en a une (1N2 et plus/moins de buts)."""
     cb = m.get("cotes_betclic") or {}
@@ -551,6 +602,7 @@ def maj_coupes(etat, cfg):
         m["equipes_modele"] = [a[0] if a else None, b[0] if b else None]
         m["inter_ligues"] = bool(a and b and a[1] != b[1]) or bool(pr and not (a and b))
         m["tirs_attendus"] = moteur.tirs_attendus(TIRS.get(a[1]), a[0], b[0]) if (a and b and a[1] == b[1]) else None
+        m["stats_attendues"] = stats_attendues(a[1], a[0], b[0]) if (a and b and a[1] == b[1]) else None
         if a and b and FORMES.get(a[1]) and FORMES.get(b[1]):
             maintenant = pd.Timestamp(datetime.now())
             m["forme"] = [[round(float(v), 3) for v in FORMES[e[1]].avant(e[0], maintenant)] for e in (a, b)]
