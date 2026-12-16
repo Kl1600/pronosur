@@ -20,3 +20,4 @@
 .afsel-message{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:1002;background:#14532d;color:#dcfce7;border-radius:12px;padding:10px 16px;font-size:15px;max-width:calc(100vw - 24px)}
 @media (max-width:560px){.afsel-entete{display:none}.afsel-ligne{grid-template-columns:1fr 70px 32px;padding:8px 0;border-bottom:1px solid #1e293b}.afsel-ligne input:first-child{grid-column:1/-1}.afsel-ligne input:nth-child(2){grid-column:1/2}}
 .afsel-texte{width:100%;box-sizing:border-box;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px;font-family:inherit;font-size:15px;line-height:1.5;resize:vertical;min-height:260px}
+.sel-coche.envoye{background:#22c55e;border-color:#22c55e;color:#04210f;cursor:default}

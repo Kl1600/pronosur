@@ -5,11 +5,22 @@
   const CLE = "avisfoot_selection";
   let items = new Map();
   try { items = new Map(JSON.parse(localStorage.getItem(CLE) || "[]")); } catch (e) { /* vide */ }
+  // pronos déjà publiés : ils restent cochés (vert), chez les deux associés
+  let envoyes = new Set();
+  try { envoyes = new Set(JSON.parse(localStorage.getItem("avisfoot_envoyes") || "[]")); } catch (e) { /* vide */ }
+  const chargerEnvoyes = () => fetch("/api/selections", { credentials: "same-origin", cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || !j.envoyes) return;
+      envoyes = new Set(j.envoyes);
+      try { localStorage.setItem("avisfoot_envoyes", JSON.stringify(j.envoyes)); } catch (e) { /* plein */ }
+      prevenir();
+    }).catch(() => {});
   const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify([...items])); } catch (e) { /* plein */ } };
   const prevenir = () => { dispatchEvent(new Event("af-sel")); barre(); };
 
   window.AFsel = {
     a: (k) => items.has(k),
+    envoye: (k) => envoyes.has(k),
     basculer(k, donnees) { items.has(k) ? items.delete(k) : items.set(k, donnees); sauver(); prevenir(); },
     vider() { items.clear(); sauver(); prevenir(); },
   };
@@ -65,6 +76,8 @@
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.erreur || `erreur ${r.status}`);
         fond.remove();
+        for (const k of items.keys()) envoyes.add(k);
+        try { localStorage.setItem("avisfoot_envoyes", JSON.stringify([...envoyes])); } catch (e) { /* plein */ }
         window.AFsel.vider();
         message("✅ Envoyé : le bot publie le message sur Telegram dans quelques secondes.");
       } catch (e) {
@@ -88,6 +101,6 @@
     setTimeout(() => m.remove(), 6000);
   }
 
-  const go = () => prevenir();
+  const go = () => { prevenir(); chargerEnvoyes(); setInterval(chargerEnvoyes, 60000); };
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go();
 })();

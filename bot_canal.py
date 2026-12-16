@@ -521,7 +521,7 @@ def texte_selection(d):
         t.append(f"➡️ {e(it['pari'])}" + (f" · cote {it['cote']:.2f}" if it.get("cote") else ""))
         t.append("")
     t.append("On revient après les matchs avec les résultats ✅❌")
-    return "\n".join(t) + PIED
+    return "\n".join(t)
 
 
 def importer_selections(etat):
@@ -547,7 +547,7 @@ def importer_selections(etat):
         d["titre"] = (sel.get("titre") or "").strip()
         for p in sel.get("pronos") or []:
             ajouter_prono(etat, cle, {"match": p["match"], "pari": p["pari"], "cote": p.get("cote")})
-        texte = e(sel["texte"]) + PIED if sel.get("texte") else texte_selection(d)  # le message validé sur le site
+        texte = e(sel["texte"]) if sel.get("texte") else texte_selection(d)  # le message validé sur le site, tel quel
         r = tg("sendMessage", {"chat_id": CANAL, "parse_mode": "HTML", "text": texte,
                                "disable_web_page_preview": "true"})
         d["publie"] = bool(r.get("ok"))

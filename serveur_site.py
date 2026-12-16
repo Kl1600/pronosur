@@ -31,7 +31,8 @@ F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_PRONOS_SITE = os.path.join(DOSSIER, "pronos_site.json")
 F_PARIES = os.path.join(DOSSIER, "paries.json")
 # sélections de pronos validées sur le site, en attente de publication par le bot du canal (bot_canal.py)
-D_SELECTIONS = os.path.join(DOSSIER, "selections_attente")  # matchs cochés « j'ai parié » sur le site : {clé: date}
+D_SELECTIONS = os.path.join(DOSSIER, "selections_attente")
+F_ENVOYES = os.path.join(DOSSIER, "selections_envoyees.json")  # pronos déjà publiés : {clé du site: date}  # matchs cochés « j'ai parié » sur le site : {clé: date}
 SITE = os.path.join(DOSSIER, "site", "dist")
 PORT = int(os.environ.get("PORT_SITE", "8777"))
 VERROU = threading.Lock()
@@ -168,6 +169,8 @@ class Gestion(BaseHTTPRequestHandler):
             return self.repondre(200, etat_public())
         if chemin == "/api/paries":
             return self.repondre(200, {"paries": sorted(lire_json(F_PARIES, {}))})
+        if chemin == "/api/selections":
+            return self.repondre(200, {"envoyes": sorted(lire_json(F_ENVOYES, {}))})
         if chemin == "/api/veille":
             return self.repondre(200, VEILLE.public() if VEILLE else {"matchs": {}, "statut": "arrêtée"})
         if chemin == "/":
@@ -187,7 +190,7 @@ class Gestion(BaseHTTPRequestHandler):
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 50000)
             d = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
-            pronos = []
+            pronos, cles = [], []
             for x in (d.get("pronos") or [])[:20]:
                 match, pari = str(x.get("match") or "").strip()[:120], str(x.get("pari") or "").strip()[:200]
                 if not match or not pari:
@@ -196,6 +199,8 @@ class Gestion(BaseHTTPRequestHandler):
                     cote = round(float(str(x.get("cote") or "").replace(",", ".")), 2) or None
                 except ValueError:
                     cote = None
+                if x.get("k"):
+                    cles.append(str(x["k"])[:200])
                 pronos.append({"match": match, "pari": pari, "cote": cote if cote and cote > 1 else None,
                                "coup_envoi": str(x.get("coup_envoi") or "")[:16] or None,
                                "competition": str(x.get("competition") or "")[:60] or None})
@@ -211,6 +216,14 @@ class Gestion(BaseHTTPRequestHandler):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"titre": titre, "texte": texte, "pronos": pronos, "cree": datetime.now().strftime("%Y-%m-%d %H:%M")}, f, ensure_ascii=False)
         os.replace(tmp, os.path.join(D_SELECTIONS, f"{nom}.json"))
+        with VERROU:  # pour que les pronos publiés restent cochés sur le site (chez les deux associés)
+            env = lire_json(F_ENVOYES, {})
+            env.update({k: datetime.now().strftime("%Y-%m-%d %H:%M") for k in cles})
+            limite = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d %H:%M")
+            env = {k: v for k, v in env.items() if v >= limite}
+            with open(F_ENVOYES + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(env, f, ensure_ascii=False)
+            os.replace(F_ENVOYES + ".tmp", F_ENVOYES)
         return self.repondre(200, {"ok": True, "n": len(pronos)})
 
     def do_POST(self):
