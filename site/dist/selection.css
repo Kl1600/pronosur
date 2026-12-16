@@ -22,3 +22,6 @@
 .afsel-texte{width:100%;box-sizing:border-box;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:10px;padding:12px;font-family:inherit;font-size:15px;line-height:1.5;resize:vertical;min-height:260px}
 .sel-coche.envoye{background:#22c55e;border-color:#22c55e;color:#04210f;cursor:default}
 .etiquette-audace{color:#e8590c}.paris-cles.audace>li{border-left:3px solid #e8590c}.paris-cles.audace .pari-p{color:#e8590c}.cote-betclic.juste{opacity:.75}
+.live-bouton{position:fixed;bottom:12px;left:12px;z-index:1003;border:1px solid #334155;background:#0f172a;color:#f1f5f9;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.live-bouton.on{background:#dc2626;border-color:#dc2626;color:#fff}
+html.mode-live .cote-betclic,html.mode-live .cotes-betclic,html.mode-live .sel-coche,html.mode-live .afsel-barre{display:none!important}
