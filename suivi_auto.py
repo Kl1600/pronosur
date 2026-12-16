@@ -202,8 +202,35 @@ def _equipe(txt, match):
     return "dom" if d > e else "ext"
 
 
+STATS_ESPN = {"cadres": "shotsOnTarget", "tirs": "totalShots", "corners": "wonCorners", "cartons": "yellowCards"}
+MOTS_STATS = (("tirs cadres", "cadres"), ("tir cadre", "cadres"), ("tirs", "tirs"), ("tir", "tirs"),
+              ("corners", "corners"), ("corner", "corners"), ("cartons", "cartons"), ("carton", "cartons"))
+
+
+def _condition_stat(t0, match):
+    """« PSG : plus de 13,5 tirs », « Match : moins de 9,5 corners », « plus de 3,5 cartons jaunes »."""
+    n = norm(t0).replace("-", " ")
+    m = re.search(r"(plus|moins) de (\d+)[ .,]5 (.+)$", n.replace(",", " ").replace(".", " "))
+    if not m:
+        return None
+    reste = m.group(3)
+    st = next((v for mot, v in MOTS_STATS if reste.startswith(mot)), None)
+    if not st:
+        return None
+    avant = re.split(r"(plus|moins) de", n)[0].strip(" :")
+    qui = None
+    if avant and avant not in ("match", "dans le match", "total"):
+        qui = _equipe(avant, match)
+        if not qui:
+            return None
+    return {"type": "stat", "stat": st, "qui": qui, "sens": m.group(1), "n": int(m.group(2))}
+
+
 def _une_condition(t, match):
     """Une partie du pari -> condition (dict) ou None si on ne comprend pas."""
+    c = _condition_stat(t, match)
+    if c:
+        return c
     t0 = t.strip()
     t = norm(t0).replace("-", " ")
     t = re.sub(r"\s+", " ", t)
@@ -313,6 +340,9 @@ def decrire(c, match):
         return f"{'plus' if c['sens'] == 'plus' else 'moins'} de {c['n']},5 buts" + (f" pour {match[c['qui']]}" if c["qui"] else " dans le match")
     if t == "buteur":
         return f"but de {c['joueur']}"
+    if t == "stat":
+        mots = {"tirs": "tirs", "cadres": "tirs cadrés", "corners": "corners", "cartons": "cartons jaunes"}[c["stat"]]
+        return f"{c['sens']} de {c['n']},5 {mots}" + (f" pour {match[c['qui']]}" if c["qui"] else " dans le match")
     return str(c)
 
 
@@ -333,6 +363,19 @@ def lire_match(slug, eid):
                      for k in ("home", "away")]
         except Exception:
             pass
+    stats = {}
+    ids = {str((cs[k].get("team") or {}).get("id")): i for i, k in enumerate(("home", "away")) if k in cs}
+    for eqp in (d.get("boxscore") or {}).get("teams") or []:
+        cote = {"home": 0, "away": 1}.get(eqp.get("homeAway"), ids.get(str((eqp.get("team") or {}).get("id"))))
+        if cote is None:
+            continue
+        for x in eqp.get("statistics") or []:
+            for st, nom_espn in STATS_ESPN.items():
+                if x.get("name") == nom_espn:
+                    try:
+                        stats.setdefault(st, [None, None])[cote] = int(float(x.get("displayValue") or x.get("value")))
+                    except (TypeError, ValueError):
+                        pass
     buteurs, joueurs = [], []
     for r in d.get("rosters") or []:
         for x in r.get("roster") or []:
@@ -358,6 +401,7 @@ def lire_match(slug, eid):
             "ligue": ((d.get("header") or {}).get("league") or {}).get("name"), "logos": [logo("home"), logo("away")],
             "annule": any(x in nom_st for x in ("POSTPONED", "CANCELED", "CANCELLED", "ABANDONED", "SUSPENDED")),
             "score": score, "buteurs": buteurs, "joueurs": joueurs,
+            "stats": {k: v for k, v in stats.items() if None not in v},
             "detail": st.get("shortDetail") or st.get("detail") or ""}
 
 
@@ -379,6 +423,14 @@ def _verdict(c, m):
         if h > 0 and a > 0:
             return c["oui"]
         return (not c["oui"]) if fini else None
+    if t == "stat":
+        v = (m.get("stats") or {}).get(c["stat"])
+        if not v:
+            return None  # stat pas (encore) donnée par ESPN : réglage à la main
+        x = v[0] if c["qui"] == "dom" else v[1] if c["qui"] == "ext" else v[0] + v[1]
+        if x > c["n"]:
+            return c["sens"] == "plus"
+        return (c["sens"] == "moins") if fini else None
     if t == "buteur":
         if _joueur_present(c["joueur"], m["buteurs"]):
             return True

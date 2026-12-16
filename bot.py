@@ -752,6 +752,10 @@ def recalculer(m, etat):
                     x["explication"] += f" Cote Betclic : {x['cote_betclic']:.2f}."
         except Exception:
             log("Paris audacieux : calcul impossible", traceback.format_exc())
+        try:
+            m["paris_stats"] = paris.paris_stats(m, REGLAGES)  # tirs, tirs cadrés, corners, cartons
+        except Exception:
+            log("Paris stats : calcul impossible", traceback.format_exc().splitlines()[-1])
         # explication de tous les paris calculés (le site l'affiche quand on clique sur un pari)
         m["explications"] = {}
         for x in paris.tous_les_paris(m, REGLAGES):

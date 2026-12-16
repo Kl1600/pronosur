@@ -957,6 +957,21 @@ def paris_audacieux(m, reglages=None, stats=None, exclure=()):
     return out
 
 
+def paris_stats(m, reglages=None, cible=0.62):
+    """Pour chaque stat (tirs, tirs cadrés, corners, cartons) et chaque équipe / le match : la ligne « plus de »
+    la plus proche de 62 % (entre 50 et 80 %). Affiché sur le site pour pouvoir les ajouter à une sélection."""
+    meilleurs = {}
+    for x in tous_les_paris(m, reglages):
+        if not x["cle"].startswith("st|") or "|plus|" not in x["cle"] or not 0.5 <= x["p"] <= 0.8:
+            continue
+        cle = x["cle"].rsplit("|", 2)[0]  # st|stat|qui
+        if cle not in meilleurs or abs(x["p"] - cible) < abs(meilleurs[cle]["p"] - cible):
+            meilleurs[cle] = x
+    ordre = {s: i for i, s in enumerate(modele_stats.STATS)}
+    out = sorted(meilleurs.values(), key=lambda x: (ordre.get(x["cle"].split("|")[1], 9), x["cle"]))
+    return [{**x, "p": round(x["p"], 4), "p_brut": round(x["p_brut"], 4)} for x in out]
+
+
 def suivi_audacieux(historique):
     """Réussite des paris audacieux, par type de pari (annoncé contre réel)."""
     return suivi([{"conseil": x} for h in historique for x in h.get("paris_audacieux") or [] if x.get("gagne") is not None])
