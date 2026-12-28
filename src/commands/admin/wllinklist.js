@@ -1,5 +1,5 @@
 import { SlashCommandBuilder } from 'discord.js';
-import { isStaffOrAdmin, prefixReply, replyErr, replyOk } from '../../services/moderationService.js';
+import { prefixReply, replyErr, replyOk, hasTicketManagementAccess } from '../../services/moderationService.js';
 import dbService from '../../database/dbProxy.js';
 
 function formatUsers(rows) {
@@ -16,7 +16,7 @@ export const data = new SlashCommandBuilder()
   .setDescription('Afficher la whitelist des liens Discord');
 
 export async function executeSlash(interaction) {
-  if (!isStaffOrAdmin(interaction.member)) {
+  if (!hasTicketManagementAccess(interaction.member)) {
     return replyErr(interaction, 'Permissions insuffisantes.');
   }
 
@@ -25,7 +25,7 @@ export async function executeSlash(interaction) {
 }
 
 export async function executePrefix(message) {
-  if (!isStaffOrAdmin(message.member)) {
+  if (!hasTicketManagementAccess(message.member)) {
     return prefixReply(message, '❌ Permissions insuffisantes.');
   }
 

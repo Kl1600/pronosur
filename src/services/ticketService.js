@@ -498,6 +498,30 @@ async function replyAlreadyInTicket(interaction) {
   }).catch(() => null);
 }
 
+// ── Renommer le salon d'un ticket (/rename) ───────────────────
+export async function renameTicketChannel(client, channelId, newName, actor) {
+  const ownerId = channelToUser.get(channelId);
+  const ticket = ownerId ? activeTickets.get(ownerId) : null;
+  if (!ticket || ticket.closed) return { error: 'Ce salon n\'est pas un ticket.' };
+
+  const name = slugify(newName).slice(0, 90);
+  if (!name) return { error: 'Nom invalide.' };
+
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel) return { error: 'Salon introuvable.' };
+  const oldName = channel.name;
+  if (oldName === name) return { error: 'Le salon porte deja ce nom.' };
+
+  // Discord limite les renommages (2 toutes les 10 min par salon) : on n'attend pas indefiniment
+  const done = await withTimeout(channel.setName(name).then(() => true).catch(() => false), 5000);
+  if (done === false) return { error: 'Discord a refuse le renommage.' };
+  if (done === null) {
+    return { oldName, newName: name, delayed: true };
+  }
+  await postStaffNotice(client, ticket, `Salon renomme en \`${name}\` par <@${actor.id}>.`, config.colors.secondary);
+  return { oldName, newName: name };
+}
+
 // ── Selection de categorie ────────────────────────────────────
 export async function handleTicketCategorySelect(interaction) {
   if (interaction.customId !== 'ticket_category_select') return false;

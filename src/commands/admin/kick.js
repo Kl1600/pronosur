@@ -1,5 +1,5 @@
 ﻿import { SlashCommandBuilder, MessageFlags } from 'discord.js';
-import { executeKick, isStaffOrAdmin, replyOk, replyErr, prefixReply, replyUsage, resolveMemberFromInput } from '../../services/moderationService.js';
+import { executeKick, replyOk, replyErr, prefixReply, replyUsage, resolveMemberFromInput, hasTicketManagementAccess } from '../../services/moderationService.js';
 
 export const data = new SlashCommandBuilder()
   .setName('kick')
@@ -8,7 +8,7 @@ export const data = new SlashCommandBuilder()
   .addStringOption(o => o.setName('raison').setDescription('Raison du kick').setRequired(false).setMaxLength(500));
 
 export async function executeSlash(interaction) {
-  if (!isStaffOrAdmin(interaction.member)) {
+  if (!hasTicketManagementAccess(interaction.member)) {
     return replyErr(interaction, 'Permissions insuffisantes.');
   }
 
@@ -28,7 +28,7 @@ export async function executeSlash(interaction) {
 }
 
 export async function executePrefix(message, args) {
-  if (!isStaffOrAdmin(message.member)) return prefixReply(message, '❌ Permissions insuffisantes.');
+  if (!hasTicketManagementAccess(message.member)) return prefixReply(message, '❌ Permissions insuffisantes.');
 
   const mention = await resolveMemberFromInput(message.guild, args[0], message.mentions.members?.first());
   if (!mention) return replyUsage(message, `\`${message.client.prefix || '+'}kick <id|@membre> [raison]\``);

@@ -13,7 +13,7 @@ import config from '../config/config.js';
 import { generateTranscript } from '../utils/transcriptor.js';
 import { getLanguage, t } from '../utils/language.js';
 import * as logger from '../utils/logger.js';
-import { isBotOwner } from '../utils/owner.js';
+import { isBotOwner, isStaffMember } from '../utils/owner.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -28,11 +28,9 @@ export function isStaffOrAdmin(member) {
   );
 }
 
+// Commandes de base du staff (tickets, mute, kick, clear, lock...) : role Staff sur le serveur staff
 export function hasTicketManagementAccess(member) {
-  return (
-    isStaffOrAdmin(member) ||
-    Boolean(config.roles.staff && member?.roles?.cache?.has(config.roles.staff))
-  );
+  return isStaffOrAdmin(member) || isStaffMember(member);
 }
 
 export function extractDiscordId(input) {

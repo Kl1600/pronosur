@@ -54,6 +54,9 @@ export default {
 
   roles: {
     owner: process.env.ROLE_OWNER || '1586999254470369320',
+    // Owners du bot par ID de compte (en plus du role owner)
+    ownerIds: String(process.env.BOT_OWNER_IDS || '308376319463522327,1210345151424364545')
+      .split(',').map(v => v.trim()).filter(Boolean),
     admin: process.env.ROLE_ADMIN || '',
     permBot: process.env.ROLE_PERM_BOT || process.env.ROLE_ADMIN || '',
     fr: process.env.ROLE_FR || '',

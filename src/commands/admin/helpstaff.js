@@ -13,7 +13,7 @@ function buildStaffHelpContainer(prefix) {
     .setAccentColor(config.colors.primary)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        '### COMMANDES STAFF\n-# Commandes disponibles pour l’équipe de gestion des tickets.'
+        '### COMMANDES STAFF\n-# Commandes disponibles pour toute l’équipe staff (rôle Staff du serveur staff).'
       )
     );
 
@@ -38,7 +38,12 @@ function buildStaffHelpContainer(prefix) {
       '### MODÉRATION',
       `> \`/mute\` \`${prefix}mute <id|@membre> <durée> [raison]\` - Mettre en sourdine`,
       `> \`/unmute\` \`${prefix}unmute <id|@membre> [raison]\` - Retirer le mute`,
-      '> Menu utilisateur `mute_user` - Mettre un membre en sourdine'
+      `> \`/kick\` \`${prefix}kick <id|@membre> [raison]\` - Expulser un membre`,
+      `> \`/clear\` \`${prefix}clear\` - Vider les messages du salon`,
+      `> \`/lock\` \`${prefix}lock [#salon] [raison]\` - Verrouiller un salon`,
+      `> \`/unlock\` \`${prefix}unlock [#salon]\` - Deverrouiller un salon`,
+      `> \`/wllinklist\` \`${prefix}wllinklist\` - Voir qui peut envoyer des liens Discord`,
+      '> Menus utilisateur `mute_user` et `kick_user` - Mute ou expulser depuis le profil'
     ].join('\n'))
   );
 

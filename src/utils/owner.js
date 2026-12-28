@@ -12,8 +12,9 @@ function resolveIds(target) {
  * Version synchrone : utilise le cache des membres du serveur staff.
  */
 export function isBotOwner(target) {
-  if (!config.roles.owner || !config.staffGuildId) return false;
   const { userId, client } = resolveIds(target);
+  if (userId && config.roles.ownerIds?.includes(userId)) return true;
+  if (!config.roles.owner || !config.staffGuildId) return false;
   if (!userId || !client) return false;
   const staffGuild = client.guilds.cache.get(config.staffGuildId);
   const member = staffGuild?.members.cache.get(userId);
@@ -24,7 +25,7 @@ export function isBotOwner(target) {
  * Version asynchrone : va chercher le membre sur le serveur staff s'il n'est pas en cache.
  */
 export async function isBotOwnerAsync(target) {
-  if (isBotOwner(target)) return true;
+  if (isBotOwner(target)) return true;  // inclut les owners par ID
   if (!config.roles.owner || !config.staffGuildId) return false;
   const { userId, client } = resolveIds(target);
   if (!userId || !client) return false;
@@ -32,6 +33,20 @@ export async function isBotOwnerAsync(target) {
     || await client.guilds.fetch(config.staffGuildId).catch(() => null);
   const member = await staffGuild?.members.fetch(userId).catch(() => null);
   return Boolean(member?.roles.cache.has(config.roles.owner));
+}
+
+/**
+ * Membre de l'equipe staff : role Staff (ROLE_STAFF) sur le serveur staff, quel que soit
+ * le serveur ou la commande est tapee. Les owners comptent aussi.
+ */
+export function isStaffMember(target) {
+  if (isBotOwner(target)) return true;
+  const { userId, client } = resolveIds(target);
+  if (!userId || !config.roles.staff) return false;
+  if (target?.roles?.cache?.has?.(config.roles.staff)) return true;
+  const staffGuild = client?.guilds.cache.get(config.staffGuildId);
+  const member = staffGuild?.members.cache.get(userId);
+  return Boolean(member?.roles.cache.has(config.roles.staff));
 }
 
 /**
