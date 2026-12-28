@@ -93,13 +93,30 @@ const TICKET_ALLOW = [
   PermissionFlagsBits.AttachFiles
 ];
 
-function ticketPermissionOverwrites(staffGuild) {
-  const overwrites = [{ id: staffGuild.id, deny: [PermissionFlagsBits.ViewChannel] }];
+// Roles du staff reconnus par leur nom (accents et symboles ignores : « ❯ Modérateur » -> moderateur)
+const STAFF_ROLE_PATTERN = /\b(staffs?|support|moderateurs?|moderatrices?|modos?|admins?|administrateurs?|administratrices?|gerants?|gerantes?|fondateurs?|fondatrices?|developpeurs?|developpeuses?|devs?)\b/;
+
+function normalizeRoleName(name) {
+  return String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
+}
+
+function staffRoleIds(staffGuild) {
+  const ids = new Set();
   const staffRoleId = config.roles.staff || config.tickets.supportRoleId;
-  if (staffRoleId) overwrites.push({ id: staffRoleId, allow: TICKET_ALLOW });
-  const supportRole = staffGuild.roles.cache.find(r => r.name === 'Support');
-  if (supportRole && supportRole.id !== staffRoleId) overwrites.push({ id: supportRole.id, allow: TICKET_ALLOW });
-  return overwrites;
+  if (staffRoleId) ids.add(staffRoleId);
+  for (const extra of String(process.env.TICKET_EXTRA_ROLES || '').split(',').map(v => v.trim()).filter(Boolean)) ids.add(extra);
+  for (const role of staffGuild.roles?.cache?.values?.() || []) {
+    if (role.managed || role.id === staffGuild.id) continue;
+    if (STAFF_ROLE_PATTERN.test(normalizeRoleName(role.name))) ids.add(role.id);
+  }
+  return [...ids];
+}
+
+function ticketPermissionOverwrites(staffGuild) {
+  return [
+    { id: staffGuild.id, deny: [PermissionFlagsBits.ViewChannel] },
+    ...staffRoleIds(staffGuild).map(id => ({ id, allow: TICKET_ALLOW }))
+  ];
 }
 
 // ── Participants (joueurs ajoutes par le staff) ───────────────
@@ -321,6 +338,13 @@ export async function refreshTicketPanel(client) {
 export async function initTicketSystem(client) {
   try {
     const results = await syncTicketCategories(client);
+    // Les tickets deja ouverts recoivent aussi les permissions a jour
+    const staffGuild = await client.guilds.fetch(config.staffGuildId);
+    const overwrites = ticketPermissionOverwrites(staffGuild);
+    for (const ticket of activeTickets.values()) {
+      const channel = await client.channels.fetch(ticket.staffChannelId).catch(() => null);
+      await channel?.permissionOverwrites.set(overwrites).catch(() => null);
+    }
     const panel = await refreshTicketPanel(client);
     logger.info(`[TICKETS] Synchronisation auto : ${results.length} categories, ${panel}`);
   } catch (err) {
