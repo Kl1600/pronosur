@@ -389,6 +389,33 @@ export async function moveTicketCategory(client, channelId, categoryInput, actor
   return `Ticket deplace vers **${cat.label}**.`;
 }
 
+// ── Ticket deja ouvert : lien vers le panneau en MP ───────────
+async function replyAlreadyInTicket(interaction) {
+  const user = interaction.user;
+  const ownerId = ownerOf(user.id);
+  const ticket = ownerId ? activeTickets.get(ownerId) : null;
+  const isOwner = ownerId === user.id;
+  const messageId = isOwner ? ticket?.dmMessageId : ticket?.participants?.[user.id]?.dmMessageId;
+  const dmChannel = await user.createDM().catch(() => null);
+
+  const components = [];
+  if (dmChannel) {
+    const url = `https://discord.com/channels/@me/${dmChannel.id}${messageId ? `/${messageId}` : ''}`;
+    components.push(new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Ouvrir mon ticket').setURL(url)
+    ));
+  }
+
+  const label = ticket ? ` (${formatTicketNumber(ticket.ticketNumber)} - ${ticket.categoryLabel})` : '';
+  await interaction.reply({
+    content: isOwner
+      ? `Tu as deja un ticket ouvert${label}. Il se passe en message prive avec le bot.`
+      : `Tu fais deja partie d'un ticket${label}. Il se passe en message prive avec le bot.`,
+    components,
+    flags: MessageFlags.Ephemeral
+  }).catch(() => null);
+}
+
 // ── Selection de categorie ────────────────────────────────────
 export async function handleTicketCategorySelect(interaction) {
   if (interaction.customId !== 'ticket_category_select') return false;
@@ -397,10 +424,7 @@ export async function handleTicketCategorySelect(interaction) {
   const categoryId = interaction.values?.[0];
 
   if (isInTicket(user.id)) {
-    await interaction.reply({
-      content: 'Tu as deja un ticket ouvert.',
-      flags: MessageFlags.Ephemeral
-    }).catch(() => null);
+    await replyAlreadyInTicket(interaction);
     return true;
   }
 
