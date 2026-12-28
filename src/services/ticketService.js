@@ -119,6 +119,62 @@ function ticketPermissionOverwrites(staffGuild) {
   ];
 }
 
+// ── Permissions des categories du serveur staff (General, Moderation...) ──
+const SECTION_ALLOW = [
+  PermissionFlagsBits.ViewChannel,
+  PermissionFlagsBits.SendMessages,
+  PermissionFlagsBits.ReadMessageHistory,
+  PermissionFlagsBits.AttachFiles,
+  PermissionFlagsBits.Connect,
+  PermissionFlagsBits.Speak
+];
+
+function rolesMatching(guild, pattern) {
+  return [...(guild.roles?.cache?.values?.() || [])]
+    .filter(r => !r.managed && r.id !== guild.id && pattern.test(normalizeRoleName(r.name)))
+    .map(r => r.id);
+}
+
+function sectionOverwrites(guild, roleIds) {
+  return [
+    { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+    ...[...new Set(roleIds)].map(id => ({ id, allow: SECTION_ALLOW }))
+  ];
+}
+
+// Qui voit quoi sur le serveur staff
+function staffSectionsPerms(guild) {
+  const allStaff = staffRoleIds(guild);
+  const support = rolesMatching(guild, /\bsupport\b/);
+  return {
+    general: sectionOverwrites(guild, allStaff),
+    moderation: sectionOverwrites(guild, allStaff.filter(id => !support.includes(id))),
+    developpement: sectionOverwrites(guild, rolesMatching(guild, /\b(developpeurs?|developpeuses?|devs?)\b/)),
+    direction: sectionOverwrites(guild, rolesMatching(guild, /^(fondateurs?|fondatrices?|gerants?|gerantes?)$/))
+  };
+}
+
+/**
+ * Remet les permissions des categories General / Moderation / Developpement / Direction
+ * (trouvees par leur nom, accents ignores) et de tous leurs salons.
+ */
+export async function syncStaffSections(guild) {
+  await guild.roles.fetch().catch(() => null);
+  await guild.channels.fetch().catch(() => null);
+  const perms = staffSectionsPerms(guild);
+  const updated = [];
+  for (const category of guild.channels.cache.filter(c => c.type === ChannelType.GuildCategory).values()) {
+    const key = normalizeRoleName(category.name).replace(/\s+/g, '');
+    if (!perms[key]) continue;
+    await category.permissionOverwrites.set(perms[key]).catch(() => null);
+    for (const child of guild.channels.cache.filter(c => c.parentId === category.id).values()) {
+      await child.permissionOverwrites.set(perms[key]).catch(() => null);
+    }
+    updated.push(category.name);
+  }
+  return updated;
+}
+
 // ── Participants (joueurs ajoutes par le staff) ───────────────
 function ownerOf(userId) {
   if (activeTickets.has(userId)) return userId;
@@ -345,6 +401,8 @@ export async function initTicketSystem(client) {
       const channel = await client.channels.fetch(ticket.staffChannelId).catch(() => null);
       await channel?.permissionOverwrites.set(overwrites).catch(() => null);
     }
+    const sections = await syncStaffSections(staffGuild);
+    if (sections.length) logger.info(`[TICKETS] Permissions mises a jour : ${sections.join(', ')}`);
     const panel = await refreshTicketPanel(client);
     logger.info(`[TICKETS] Synchronisation auto : ${results.length} categories, ${panel}`);
   } catch (err) {
@@ -1344,33 +1402,12 @@ export async function handleSetup(interaction) {
       }
     }
 
-    const staffRole = guild.roles.cache.find(r => r.name === 'Staff');
-    const fondateurRole = guild.roles.cache.find(r => r.name === 'Fondateur');
-    const gerantRole = guild.roles.cache.find(r => r.name === 'Gerant');
-    const devRole = guild.roles.cache.find(r => r.name === 'Developpeur');
-    const supportRole = guild.roles.cache.find(r => r.name === 'Support');
-
-    const basePerms = [
-      { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-      { id: staffRole?.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
-    ].filter(p => p.id);
-
-    // General : staff + support. Moderation : staff uniquement.
-    const generalPerms = [
-      ...basePerms,
-      { id: supportRole?.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
-    ].filter(p => p.id);
-
-    const directionPerms = [
-      { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-      { id: fondateurRole?.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
-      { id: gerantRole?.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }
-    ].filter(p => p.id);
-
-    const devPerms = [
-      { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-      { id: devRole?.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] }
-    ].filter(p => p.id);
+    await guild.roles.fetch().catch(() => null);
+    const perms = staffSectionsPerms(guild);
+    const generalPerms = perms.general;
+    const basePerms = perms.moderation;
+    const devPerms = perms.developpement;
+    const directionPerms = perms.direction;
 
     const sections = [
       { name: 'General', channels: ['annonces-staff', 'discussion-staff', 'absences'], perms: generalPerms },
@@ -1380,7 +1417,7 @@ export async function handleSetup(interaction) {
     ];
 
     for (const section of sections) {
-      let category = guild.channels.cache.find(c => c.name === section.name && c.type === ChannelType.GuildCategory);
+      let category = guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && normalizeRoleName(c.name).replace(/\s+/g, '') === normalizeRoleName(section.name));
       if (!category) {
         category = await guild.channels.create({
           name: section.name, type: ChannelType.GuildCategory,
@@ -1388,7 +1425,7 @@ export async function handleSetup(interaction) {
         });
         results.push(`Categorie ${section.name} - cree`);
       } else {
-        results.push(`Categorie ${section.name} - deja en place`);
+        results.push(`Categorie ${section.name} - deja en place (permissions mises a jour)`);
       }
 
       for (const chName of section.channels) {
@@ -1403,6 +1440,8 @@ export async function handleSetup(interaction) {
       }
     }
 
+    // Permissions de toutes les categories existantes (et de leurs salons)
+    await syncStaffSections(guild);
     for (const discordCategoryId of staffCategoryIds.values()) {
       const ticketCategory = await guild.channels.fetch(discordCategoryId).catch(() => null);
       if (ticketCategory) {
