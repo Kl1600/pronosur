@@ -1,0 +1,108 @@
+import {
+  SlashCommandBuilder,
+  ContainerBuilder,
+  TextDisplayBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ActionRowBuilder,
+  MessageFlags
+} from 'discord.js';
+import { sendV2Container, appendSeparatorComponent } from '../../utils/v2Helper.js';
+import config from '../../config/config.js';
+
+const CONNECT_LINK = 'https://cfx.re/join/qqqqqzv';
+const CONNECT_CHANNEL_ID = '1527375640817307758';
+const translateHint = '-# 🇬🇧 Click below to translate to English.';
+
+function buildConnectText(lang) {
+  const isEnglish = lang === 'en';
+  const title = isEnglish ? 'Connect :' : 'Se connecter :';
+  const status = isEnglish ? 'Server status' : 'Statut Serveur';
+  const optionsTitle = isEnglish ? '**Options:**' : '**Options :**';
+
+  const firstStep = isEnglish
+    ? '1. Join via the FiveM list by searching for ParisLife RP in the server list'
+    : '1. Se connecter via la liste fivem en recherchant ParisLife RP dans la liste';
+  const secondStep = isEnglish
+    ? '2. Copy the connect command below and enter it in the F8 menu in FiveM'
+    : '2. Copiez le connect ci-dessous et entrez le dans le f8 dans le menu fivem.';
+  const thirdStep = isEnglish
+    ? '3. Click the "Connect" button to launch FiveM directly and connect to the server'
+    : '3. Cliquez sur le bouton "Se Connecter" pour directement lancer fivem et vous connectez au serveur';
+  const connectLabel = isEnglish ? 'Connect' : 'Se Connecter';
+
+  return {
+    title,
+    status,
+    optionsTitle,
+    firstStep,
+    secondStep,
+    thirdStep,
+    connectLabel
+  };
+}
+
+export function buildConnectPanel(lang, _withTranslateButton = false) {
+  const withTranslateButton = false;
+  const copy = buildConnectText(lang);
+
+  const container = new ContainerBuilder()
+    .setAccentColor(config.colors.primary)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `### ${copy.title}\n\n${copy.status} : <#${CONNECT_CHANNEL_ID}>`
+      )
+    );
+
+  appendSeparatorComponent(container);
+
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      `${copy.optionsTitle}\n\n${copy.firstStep}\n${copy.secondStep}\n\`\`\`connect ADRESSE_DU_SERVEUR\`\`\`\n${copy.thirdStep}` +
+      (withTranslateButton ? `\n\n${translateHint}` : '')
+    )
+  );
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setLabel(copy.connectLabel)
+      .setStyle(ButtonStyle.Link)
+      .setURL(CONNECT_LINK)
+  );
+
+  if (withTranslateButton) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId('msg_translate_connect')
+        .setLabel('🇬🇧 Translate')
+        .setStyle(ButtonStyle.Secondary)
+    );
+  }
+
+  container.addActionRowComponents(row);
+
+  return container;
+}
+
+export default {
+  data: new SlashCommandBuilder()
+    .setName('connect')
+    .setDescription('Afficher le panneau de connexion au serveur'),
+
+  async executeSlash(interaction, lang) {
+    const container = buildConnectPanel('fr');
+
+    await interaction.reply({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2
+    });
+
+  },
+
+  async executePrefix(message, args, lang) {
+    await message.delete().catch(() => null);
+
+    const container = buildConnectPanel('fr');
+    await sendV2Container(message.channel, container);
+  }
+};

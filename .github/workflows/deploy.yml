@@ -1,0 +1,77 @@
+name: Deploy bot
+
+# A chaque envoi sur main (ou a la main depuis l'onglet Actions) :
+# envoie le code sur le VPS, installe les modules et relance le bot avec pm2.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-bot
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verifier la configuration
+        id: check
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::warning::Secrets VPS_HOST, VPS_USER et VPS_SSH_KEY manquants : deploiement ignore."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ok == 'true'
+
+      - name: Cle SSH du VPS
+        if: steps.check.outputs.ok == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_vps
+          chmod 600 ~/.ssh/id_vps
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Envoi du code
+        if: steps.check.outputs.ok == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          # .env, data.json, la base et les logs du VPS ne sont jamais ecrases ni supprimes
+          rsync -az --delete -e "ssh -i ~/.ssh/id_vps" \
+            --exclude .git --exclude .github --exclude node_modules --exclude logs \
+            --exclude .env --exclude data.json --exclude 'database.sqlite*' \
+            ./ "$VPS_USER@$VPS_HOST:parislife-bot/"
+
+      - name: Installation et redemarrage
+        if: steps.check.outputs.ok == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/id_vps "$VPS_USER@$VPS_HOST" 'bash -se' <<'SCRIPT'
+          set -e
+          cd ~/parislife-bot
+          if [ ! -f .env ]; then echo "Fichier .env manquant sur le VPS (~/parislife-bot/.env)"; exit 1; fi
+          npm ci --omit=dev --no-audit --no-fund
+          if pm2 describe parislife-bot >/dev/null 2>&1; then
+            pm2 restart parislife-bot --update-env
+          else
+            pm2 start index.js --name parislife-bot
+          fi
+          pm2 save
+          sleep 5
+          pm2 describe parislife-bot | grep -E "status|restarts"
+          SCRIPT

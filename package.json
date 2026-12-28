@@ -1,0 +1,19 @@
+{
+  "name": "parislife-rp-bot",
+  "version": "1.0.0",
+  "description": "Bot Discord officiel de ParisLife RP",
+  "main": "index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js --debug",
+    "test": "node tests/validate.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.18.0",
+    "dotenv": "^16.4.5"
+  }
+}
