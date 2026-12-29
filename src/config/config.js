@@ -132,6 +132,19 @@ export default {
     { id: 'partenariat', label: 'Partenariat / Streamer', description: 'Proposer un partenariat ou devenir streamer', color: 0xa855f7 }
   ],
 
+  // Referents : un role et un salon prive par referent, dans cette categorie (synchronise au demarrage)
+  referents: {
+    categoryId: process.env.REFERENT_CATEGORY_ID || '1587196615909970100',
+    roles: [
+      { key: 'streamers-anim', label: 'Référent streamers/anim', color: 0xa78bfa },
+      { key: 'illegal', label: 'Référent Illégal', color: 0xe5e7eb },
+      { key: 'fo', label: 'Référent FO', color: 0x1e6fa8 },
+      { key: 'entreprises', label: 'Référent Entreprises', color: 0xf5c518 },
+      { key: 'services-publics', label: 'Référent Services Publics', color: 0x4aa3df },
+      { key: 'secours', label: 'Référent Secours', color: 0xb91c1c }
+    ]
+  },
+
   guide: {
     channels: {
       presentation: process.env.GUIDE_CHANNEL_PRESENTATION || '',

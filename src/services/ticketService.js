@@ -347,13 +347,13 @@ async function ensureStaffCategory(staffGuild, cat, { update = false } = {}) {
 /**
  * Cree / renomme les categories de tous les types de tickets de la config.
  */
-export async function syncTicketCategories(client) {
+export async function syncTicketCategories(client, { update = true } = {}) {
   const staffGuild = await client.guilds.fetch(config.staffGuildId);
   await staffGuild.roles.fetch().catch(() => null);
   const results = [];
   for (const cat of config.ticketCategories) {
-    const { created } = await ensureStaffCategory(staffGuild, cat, { update: true });
-    results.push(`${cat.label} - ${created ? 'cree' : 'a jour'}`);
+    const { created } = await ensureStaffCategory(staffGuild, cat, { update });
+    results.push(`${cat.label} - ${created ? 'cree' : (update ? 'a jour' : 'deja en place')}`);
   }
   saveTicketData();
   return results;
@@ -393,16 +393,9 @@ export async function refreshTicketPanel(client) {
  */
 export async function initTicketSystem(client) {
   try {
-    const results = await syncTicketCategories(client);
-    // Les tickets deja ouverts recoivent aussi les permissions a jour
-    const staffGuild = await client.guilds.fetch(config.staffGuildId);
-    const overwrites = ticketPermissionOverwrites(staffGuild);
-    for (const ticket of activeTickets.values()) {
-      const channel = await client.channels.fetch(ticket.staffChannelId).catch(() => null);
-      await channel?.permissionOverwrites.set(overwrites).catch(() => null);
-    }
-    const sections = await syncStaffSections(staffGuild);
-    if (sections.length) logger.info(`[TICKETS] Permissions mises a jour : ${sections.join(', ')}`);
+    // Au demarrage : on cree seulement les categories de tickets manquantes,
+    // sans toucher aux salons existants ni a leurs permissions (/sync et /setup le font a la demande)
+    const results = await syncTicketCategories(client, { update: false });
     const panel = await refreshTicketPanel(client);
     logger.info(`[TICKETS] Synchronisation auto : ${results.length} categories, ${panel}`);
   } catch (err) {

@@ -8,6 +8,7 @@ import { initializeGuildTagTracking } from '../../services/guildTagService.js';
 import { updateMemberCountChannel } from '../../services/memberCountService.js';
 import { loadTicketData, registerTicketListeners, initTicketSystem } from '../../services/ticketService.js';
 import { warmOwnerCache } from '../../utils/owner.js';
+import { syncReferents } from '../../services/referentService.js';
 import dbService from '../../database/dbProxy.js';
 import config from '../../config/config.js';
 import * as logger from '../../utils/logger.js';
@@ -55,6 +56,7 @@ export default {
     });
     await warmOwnerCache(client);
     await initTicketSystem(client);
+    await syncReferents(client).catch(err => logger.error('[REFERENTS] Synchronisation impossible:', err));
     await updateMemberCountChannel(client).catch(err => {
       logger.error('Impossible d\'initialiser le compteur de membres:', err);
     });
