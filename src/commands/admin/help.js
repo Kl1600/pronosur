@@ -18,6 +18,7 @@ function buildHelpContainer(prefix) {
       `### Tickets`,
       `> \`/ticket\` \`${p}ticket\` - Envoyer le panneau d'ouverture de ticket`,
       `> \`/r\` \`${p}r <message>\` - Repondre au joueur (les autres messages restent entre le staff)`,
+      `> \`/ping\` \`${p}ping\` - Etre mentionne quand le joueur repond dans ce ticket`,
       `> \`/anonyme\` \`${p}anonyme [on/off]\` - Repondre en anonyme (« Staff ParisLife RP »)`,
       `> \`/add\` \`${p}add <joueur>\` - Ajouter un joueur du serveur principal au ticket`,
       `> \`/remove\` \`${p}remove <joueur>\` - Retirer un joueur ajoute au ticket`,

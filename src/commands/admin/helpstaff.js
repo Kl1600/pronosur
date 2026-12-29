@@ -35,6 +35,7 @@ function buildStaffHelpContainer(prefix) {
       '### Tickets',
       `> \`/r\` \`${prefix}r <message>\` - Répondre au joueur`,
       `> \`/anonyme\` \`${prefix}anonyme [on/off]\` - Répondre en « Staff ParisLife RP »`,
+      `> \`/ping\` \`${prefix}ping\` - Être mentionné quand le joueur répond dans ce ticket`,
       `> \`/add\` \`${prefix}add <joueur>\` - Ajouter un joueur du serveur principal`,
       `> \`/remove\` \`${prefix}remove <joueur>\` - Retirer un joueur ajouté`,
       `> \`/categorie\` \`${prefix}categorie <id>\` - Déplacer le ticket dans une autre catégorie`,

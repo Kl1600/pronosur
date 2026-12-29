@@ -495,6 +495,21 @@ async function replyAlreadyInTicket(interaction) {
   }).catch(() => null);
 }
 
+// ── /ping : etre mentionne quand le joueur repond ─────────────
+export function toggleTicketPing(channelId, userId, wanted = null) {
+  const ownerId = channelToUser.get(channelId);
+  const ticket = ownerId ? activeTickets.get(ownerId) : null;
+  if (!ticket || ticket.closed) return { error: 'Ce salon n\'est pas un ticket.' };
+
+  const subscribers = new Set(ticket.pingSubscribers || []);
+  const enabled = wanted ?? !subscribers.has(userId);
+  if (enabled) subscribers.add(userId);
+  else subscribers.delete(userId);
+  ticket.pingSubscribers = [...subscribers];
+  saveTicketData();
+  return { enabled, ticketNumber: ticket.ticketNumber };
+}
+
 // ── Renommer le salon d'un ticket (/rename) ───────────────────
 export async function renameTicketChannel(client, channelId, newName, actor) {
   const ownerId = channelToUser.get(channelId);
@@ -655,7 +670,14 @@ export async function handleDmMessage(message) {
       .setColor(ticket.categoryColor)
       .setTimestamp();
 
-    await staffChannel.send({ embeds: [embed], files: files.length ? files : undefined });
+    // Staff abonnes avec /ping : mentionnes a chaque message du joueur
+    const pingIds = ticket.pingSubscribers || [];
+    await staffChannel.send({
+      content: pingIds.length ? pingIds.map(id => `<@${id}>`).join(' ') : undefined,
+      embeds: [embed],
+      files: files.length ? files : undefined,
+      allowedMentions: { users: pingIds }
+    });
 
     // Les autres joueurs du ticket voient aussi le message
     for (const playerId of ticketPlayerIds(ownerId, ticket)) {
