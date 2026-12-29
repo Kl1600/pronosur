@@ -12,22 +12,33 @@ function buildStaffHelpContainer(prefix) {
   const container = new ContainerBuilder()
     .setAccentColor(config.colors.primary)
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '### COMMANDES STAFF\n-# Commandes disponibles pour toute l’équipe staff (rôle Staff du serveur staff).'
-      )
+      new TextDisplayBuilder().setContent([
+        '## Aide staff ParisLife RP',
+        `-# Commandes de l'équipe staff (rôle Staff du serveur staff). Elles marchent en \`/\` et avec le préfixe \`${prefix}\`.`
+      ].join('\n'))
     );
 
   appendSeparatorComponent(container);
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent([
-      '### TICKETS',
-      `-# Les messages du salon restent entre le staff. Pour repondre au joueur : \`/r\` ou \`${prefix}r <message>\`.`,
-      `> \`/r\` \`${prefix}r <message>\` - Repondre au joueur (modifiable apres envoi)`,
-      `> \`/anonyme\` \`${prefix}anonyme [on/off]\` - Repondre en anonyme (« Staff ParisLife RP »)`,
+      '***__Comment marchent les tickets :__***',
+      '**1.** Le joueur ouvre un ticket : il parle au bot en MP, ses messages arrivent dans le salon du ticket.',
+      `**2.** Les messages normaux du salon restent **entre le staff**. Seuls \`/r\` et \`${prefix}r\` partent au joueur.`,
+      `**3.** Une réponse se modifie après envoi : bouton **Modifier** sous la copie \`/r\`, ou modifie ton message \`${prefix}r\`.`,
+      '**4.** Boutons du panneau : **Ajouter** / **Retirer** un joueur, **Fermer** le ticket (salon supprimé 3 s après).'
+    ].join('\n'))
+  );
+
+  appendSeparatorComponent(container);
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent([
+      '### Tickets',
+      `> \`/r\` \`${prefix}r <message>\` - Répondre au joueur`,
+      `> \`/anonyme\` \`${prefix}anonyme [on/off]\` - Répondre en « Staff ParisLife RP »`,
       `> \`/add\` \`${prefix}add <joueur>\` - Ajouter un joueur du serveur principal`,
-      `> \`/remove\` \`${prefix}remove <joueur>\` - Retirer un joueur ajoute`,
-      `> \`/categorie\` \`${prefix}categorie <id>\` - Deplacer le ticket vers une autre categorie`,
-      `> \`/rename\` \`${prefix}rename <nom>\` - Renommer le ticket`,
+      `> \`/remove\` \`${prefix}remove <joueur>\` - Retirer un joueur ajouté`,
+      `> \`/categorie\` \`${prefix}categorie <id>\` - Déplacer le ticket dans une autre catégorie`,
+      `> \`/rename\` \`${prefix}rename <nom>\` - Renommer le salon du ticket`,
       `> \`/close\` \`${prefix}close\` - Fermer le ticket`
     ].join('\n'))
   );
@@ -35,18 +46,24 @@ function buildStaffHelpContainer(prefix) {
   appendSeparatorComponent(container);
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent([
-      '### MODÉRATION',
-      `> \`/mute\` \`${prefix}mute <id|@membre> <durée> [raison]\` - Mettre en sourdine`,
-      `> \`/unmute\` \`${prefix}unmute <id|@membre> [raison]\` - Retirer le mute`,
-      `> \`/kick\` \`${prefix}kick <id|@membre> [raison]\` - Expulser un membre`,
+      '### Modération',
+      `> \`/mute\` \`${prefix}mute <membre> <durée> [raison]\` - Mettre en sourdine`,
+      `> \`/unmute\` \`${prefix}unmute <membre>\` - Retirer le mute`,
+      `> \`/kick\` \`${prefix}kick <membre> [raison]\` - Expulser un membre`,
       `> \`/clear\` \`${prefix}clear\` - Vider les messages du salon`,
       `> \`/lock\` \`${prefix}lock [#salon] [raison]\` - Verrouiller un salon`,
-      `> \`/unlock\` \`${prefix}unlock [#salon]\` - Deverrouiller un salon`,
+      `> \`/unlock\` \`${prefix}unlock [#salon]\` - Déverrouiller un salon`,
       `> \`/wllinklist\` \`${prefix}wllinklist\` - Voir qui peut envoyer des liens Discord`,
-      '> Menus utilisateur `mute_user` et `kick_user` - Mute ou expulser depuis le profil'
+      '> Clic droit sur un membre > **Applications** : `mute_user`, `unmute_user`, `kick_user`'
     ].join('\n'))
   );
 
+  appendSeparatorComponent(container);
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      '-# Ban, unban, DM, antilink, `/setup` et `/sync` sont réservés aux owners du bot.'
+    )
+  );
 
   return container;
 }
