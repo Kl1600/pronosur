@@ -1,4 +1,5 @@
 ﻿import config from '../config/config.js';
+import { isFilterExempt } from '../utils/owner.js';
 import dbService from '../database/dbProxy.js';
 import { getLanguage } from '../utils/language.js';
 
@@ -93,6 +94,7 @@ export async function removeGuildAntiLinkBlacklist(guildId, userId) {
 
 export async function handleAntiLinkMessage(message) {
   if (!message.guild || message.author.bot) return false;
+  if (isFilterExempt(message)) return false;
   if (message.content.startsWith(config.prefix)) return false;
   if (!DISCORD_LINK_REGEX.test(message.content)) return false;
 

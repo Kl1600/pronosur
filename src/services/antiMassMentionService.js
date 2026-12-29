@@ -1,5 +1,7 @@
 import config from '../config/config.js';
 import * as logger from '../utils/logger.js';
+import { PermissionFlagsBits } from 'discord.js';
+import { isFilterExempt } from '../utils/owner.js';
 
 const MASS_MENTION_REGEX = /(^|[^a-z0-9_])@(everyone|here)\b/i;
 
@@ -10,7 +12,10 @@ export async function handleAntiMassMentionMessage(message) {
     || MASS_MENTION_REGEX.test(String(message.content || ''));
   if (!containsMassMention) return false;
 
-  if (message.member?.roles?.cache?.has(config.roles.permBot)) {
+  // Owners, administrateurs, membres avec la permission Discord "Mentionner @everyone" ou le role ROLE_PERM_BOT
+  if (isFilterExempt(message)) return false;
+  if (message.member?.permissions?.has?.(PermissionFlagsBits.MentionEveryone)) return false;
+  if (config.roles.permBot && message.member?.roles?.cache?.has(config.roles.permBot)) {
     return false;
   }
 

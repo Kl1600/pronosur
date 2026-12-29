@@ -1,3 +1,4 @@
+import { PermissionFlagsBits } from 'discord.js';
 import config from '../config/config.js';
 import * as logger from './logger.js';
 
@@ -60,4 +61,15 @@ export async function warmOwnerCache(client) {
   } catch (err) {
     logger.error('Impossible de charger les membres du serveur staff:', err);
   }
+}
+
+/**
+ * Exempte des filtres automatiques (mentions de masse, liens, images) :
+ * owners du bot et administrateurs Discord du serveur.
+ */
+export function isFilterExempt(message) {
+  const member = message.member;
+  if (isBotOwner(member || message.author)) return true;
+  if (isBotOwner({ id: message.author?.id, client: message.client })) return true;
+  return Boolean(member?.permissions?.has?.(PermissionFlagsBits.Administrator));
 }
