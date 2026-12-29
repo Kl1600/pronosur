@@ -675,7 +675,7 @@ export async function handleDmMessage(message) {
       isStaff: false
     });
 
-    await message.react('\u2713');
+    await message.react('\u2705').catch(() => null);
   } catch (err) {
     logger.error('[TICKET] Relais joueur -> staff:', err.message);
   }
@@ -752,7 +752,7 @@ export async function sendStaffReply(client, channel, author, content, files = [
   let staffMessageId = null;
   if (source) {
     if (failed.length) await source.reply(`Non recu par : ${failed.map(id => `<@${id}>`).join(', ')} (MP fermes).`).catch(() => null);
-    else await source.react('\u2709').catch(() => null);
+    else await source.react('\u2705').catch(() => null);
     sourceToReply.set(source.id, { ownerId, replyId });
   } else {
     const copy = await channel.send(buildStaffCopy(replyId, author, text, failed, null, isAnonymous)).catch(() => null);
