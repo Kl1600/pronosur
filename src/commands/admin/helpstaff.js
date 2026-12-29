@@ -58,13 +58,6 @@ function buildStaffHelpContainer(prefix) {
     ].join('\n'))
   );
 
-  appendSeparatorComponent(container);
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      '-# Ban, unban, DM, antilink, `/setup` et `/sync` sont réservés aux owners du bot.'
-    )
-  );
-
   return container;
 }
 
