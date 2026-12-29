@@ -14,7 +14,7 @@ function buildStaffHelpContainer(prefix) {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent([
         '## Aide staff ParisLife RP',
-        `-# Commandes de l'équipe staff (rôle Staff du serveur staff). Elles marchent en \`/\` et avec le préfixe \`${prefix}\`.`
+        `-# Commandes de l'équipe staff. Elles marchent en \`/\` et avec le préfixe \`${prefix}\`.`
       ].join('\n'))
     );
 
