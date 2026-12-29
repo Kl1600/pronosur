@@ -321,7 +321,7 @@ function buildStaffTicketPanel(ticket, user) {
  * Renvoie l'id de la categorie Discord d'un type de ticket, en la creant si elle manque.
  * Avec update, renomme la categorie et remet ses permissions.
  */
-async function ensureStaffCategory(staffGuild, cat, { update = false } = {}) {
+async function ensureStaffCategory(staffGuild, cat, { update = false, create = true } = {}) {
   const wantedName = `Tickets - ${cat.label}`;
   const existingId = staffCategoryIds.get(cat.id);
   const existing = existingId ? await staffGuild.channels.fetch(existingId).catch(() => null) : null;
@@ -333,6 +333,8 @@ async function ensureStaffCategory(staffGuild, cat, { update = false } = {}) {
     }
     return { id: existing.id, created: false };
   }
+  // Categorie supprimee : on ne la recree que sur demande (/sync)
+  if (!create) return { id: null, created: false };
 
   const created = await staffGuild.channels.create({
     name: wantedName,
@@ -362,7 +364,7 @@ export async function syncTicketCategories(client, { update = true } = {}) {
 /**
  * Met a jour le panneau ticket du serveur principal (modifie sur place s'il existe, sinon l'envoie).
  */
-export async function refreshTicketPanel(client) {
+export async function refreshTicketPanel(client, { sendIfMissing = true } = {}) {
   const channelId = config.guide?.channels?.support;
   if (!channelId) return 'Panneau ticket - salon support non configure';
   const channel = await client.channels.fetch(channelId).catch(() => null);
@@ -376,6 +378,8 @@ export async function refreshTicketPanel(client) {
       return 'Panneau ticket - mis a jour';
     }
   }
+
+  if (!sendIfMissing) return 'Panneau ticket - non trouve (utilise /sync pour l\'envoyer)';
 
   // Pas de panneau connu : on retire les anciens messages du bot puis on l'envoie
   const messages = await channel.messages.fetch({ limit: 20 }).catch(() => null);
@@ -392,14 +396,13 @@ export async function refreshTicketPanel(client) {
  * Au demarrage : categories et panneau toujours alignes sur la config.
  */
 export async function initTicketSystem(client) {
+  // Au demarrage : rien n'est cree ni modifie sur les serveurs, sauf le texte du panneau ticket
+  // s'il existe deja. Categories et salons : uniquement avec /sync et /setup.
   try {
-    // Au demarrage : on cree seulement les categories de tickets manquantes,
-    // sans toucher aux salons existants ni a leurs permissions (/sync et /setup le font a la demande)
-    const results = await syncTicketCategories(client, { update: false });
-    const panel = await refreshTicketPanel(client);
-    logger.info(`[TICKETS] Synchronisation auto : ${results.length} categories, ${panel}`);
+    const panel = await refreshTicketPanel(client, { sendIfMissing: false });
+    logger.info(`[TICKETS] ${panel}`);
   } catch (err) {
-    logger.error('[TICKETS] Synchronisation auto impossible:', err.message);
+    logger.error('[TICKETS] Mise a jour du panneau impossible:', err.message);
   }
 }
 
@@ -428,11 +431,12 @@ export async function moveTicketCategory(client, channelId, categoryInput, actor
   if (cat.id === ticket.categoryId) return `Ce ticket est deja dans la categorie **${cat.label}**.`;
 
   const staffGuild = await client.guilds.fetch(config.staffGuildId);
-  const { id: parentId } = await ensureStaffCategory(staffGuild, cat);
+  const { id: parentId } = await ensureStaffCategory(staffGuild, cat, { create: false });
   const channel = await client.channels.fetch(ticket.staffChannelId).catch(() => null);
   if (!channel) return 'Salon du ticket introuvable.';
 
-  await channel.setParent(parentId, { lockPermissions: false });
+  // Si la categorie Discord de ce type a ete supprimee, le salon reste ou il est
+  if (parentId) await channel.setParent(parentId, { lockPermissions: false });
   // Discord limite les renommages de salon (2 toutes les 10 min) : on n'attend pas indefiniment
   const newName = channel.name.replace(/^[a-z0-9]+-(\d{4})-/, `${cat.id}-$1-`);
   if (newName !== channel.name) await withTimeout(channel.setName(newName).catch(() => null), 4000);
@@ -552,7 +556,7 @@ export async function handleTicketCategorySelect(interaction) {
 
     // 2. Salon sur le serveur staff
     const staffGuild = await interaction.client.guilds.fetch(config.staffGuildId);
-    const { id: parentId } = await ensureStaffCategory(staffGuild, category).catch(() => ({ id: null }));
+    const { id: parentId } = await ensureStaffCategory(staffGuild, category, { create: false }).catch(() => ({ id: null }));
 
     const staffChannel = await staffGuild.channels.create({
       name: `${categoryId}-${String(ticketNumber).padStart(4, '0')}-${slugify(user.username)}`,

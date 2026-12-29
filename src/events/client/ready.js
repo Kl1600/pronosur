@@ -1,11 +1,9 @@
 import { REST, Routes } from 'discord.js';
-import { ensureBetaAccess } from '../../services/betaService.js';
 import { startTempBanScheduler } from '../../services/moderationService.js';
 import { initializeVoiceState } from '../../services/voiceService.js';
 import { consumeRestartPending } from '../../services/restartService.js';
 import { startStatusMaintenance } from '../../services/statusService.js';
 import { initializeGuildTagTracking } from '../../services/guildTagService.js';
-import { updateMemberCountChannel } from '../../services/memberCountService.js';
 import { loadTicketData, registerTicketListeners, initTicketSystem } from '../../services/ticketService.js';
 import { warmOwnerCache } from '../../utils/owner.js';
 import { syncReferents } from '../../services/referentService.js';
@@ -57,20 +55,12 @@ export default {
     await warmOwnerCache(client);
     await initTicketSystem(client);
     await syncReferents(client).catch(err => logger.error('[REFERENTS] Synchronisation impossible:', err));
-    await updateMemberCountChannel(client).catch(err => {
-      logger.error('Impossible d\'initialiser le compteur de membres:', err);
-    });
     await initializeGuildTagTracking(client).catch(err => {
       logger.error('Impossible d\'initialiser le suivi des tags serveur:', err);
     });
     await initializeVoiceState(client).catch(err => {
       logger.error('Impossible de restaurer les salons vocaux temporaires:', err);
     });
-    for (const guild of client.guilds.cache.values()) {
-      await ensureBetaAccess(guild).catch(err => {
-        logger.error(`Impossible de verifier l'acces beta sur le serveur ${guild.id}:`, err);
-      });
-    }
 
     startTempBanScheduler(client).catch(err => {
       logger.error('Impossible de demarrer le planificateur des bannissements temporaires:', err);
