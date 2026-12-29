@@ -44,20 +44,6 @@ function buildStaffHelpContainer(prefix) {
     ].join('\n'))
   );
 
-  appendSeparatorComponent(container);
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent([
-      '### Modération',
-      `> \`/mute\` \`${prefix}mute <membre> <durée> [raison]\` - Mettre en sourdine`,
-      `> \`/unmute\` \`${prefix}unmute <membre>\` - Retirer le mute`,
-      `> \`/kick\` \`${prefix}kick <membre> [raison]\` - Expulser un membre`,
-      `> \`/clear\` \`${prefix}clear\` - Vider les messages du salon`,
-      `> \`/lock\` \`${prefix}lock [#salon] [raison]\` - Verrouiller un salon`,
-      `> \`/unlock\` \`${prefix}unlock [#salon]\` - Déverrouiller un salon`,
-      `> \`/wllinklist\` \`${prefix}wllinklist\` - Voir qui peut envoyer des liens Discord`,
-      '> Clic droit sur un membre > **Applications** : `mute_user`, `unmute_user`, `kick_user`'
-    ].join('\n'))
-  );
 
   return container;
 }

@@ -1,5 +1,5 @@
 ﻿import { SlashCommandBuilder, MessageFlags } from 'discord.js';
-import { replyErr, replyOk, prefixReply, hasTicketManagementAccess } from '../../services/moderationService.js';
+import { replyErr, replyOk, prefixReply, isStaffOrAdmin } from '../../services/moderationService.js';
 import * as logger from '../../utils/logger.js';
 
 const BULK_DELETE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -38,7 +38,7 @@ export const data = new SlashCommandBuilder()
   .setDescription('Supprimer tous les messages du salon');
 
 export async function executeSlash(interaction) {
-  if (!hasTicketManagementAccess(interaction.member)) {
+  if (!isStaffOrAdmin(interaction.member)) {
     return replyErr(interaction, 'Permissions insuffisantes.');
   }
 
@@ -54,7 +54,7 @@ export async function executeSlash(interaction) {
 }
 
 export async function executePrefix(message) {
-  if (!hasTicketManagementAccess(message.member)) {
+  if (!isStaffOrAdmin(message.member)) {
     return prefixReply(message, '❌ Permissions insuffisantes.');
   }
 

@@ -1,5 +1,5 @@
 import { ApplicationCommandType, ContextMenuCommandBuilder, MessageFlags } from 'discord.js';
-import { executeUnmute, hasTicketManagementAccess } from '../../services/moderationService.js';
+import { executeUnmute, isStaffOrAdmin } from '../../services/moderationService.js';
 
 function getTargetId(interaction) {
   return interaction.targetUser?.id || interaction.targetMember?.id || null;
@@ -25,7 +25,7 @@ export const data = new ContextMenuCommandBuilder()
   .setDMPermission(false);
 
 export async function executeUserContextMenu(interaction) {
-  if (!hasTicketManagementAccess(interaction.member)) {
+  if (!isStaffOrAdmin(interaction.member)) {
     return replyPlain(interaction, 'Permissions insuffisantes.');
   }
 

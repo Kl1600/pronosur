@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, MessageFlags } from 'discord.js';
-import { executeUnmute, hasTicketManagementAccess, replyOk, replyErr, prefixReply, replyUsage, resolveMemberFromInput } from '../../services/moderationService.js';
+import { executeUnmute, replyOk, replyErr, prefixReply, replyUsage, resolveMemberFromInput, isStaffOrAdmin } from '../../services/moderationService.js';
 
 export const data = new SlashCommandBuilder()
   .setName('unmute')
@@ -8,7 +8,7 @@ export const data = new SlashCommandBuilder()
   .addStringOption(o => o.setName('raison').setDescription('Raison').setRequired(false).setMaxLength(500));
 
 export async function executeSlash(interaction) {
-  if (!hasTicketManagementAccess(interaction.member)) {
+  if (!isStaffOrAdmin(interaction.member)) {
     return replyErr(interaction, 'Permissions insuffisantes.');
   }
 
@@ -27,7 +27,7 @@ export async function executeSlash(interaction) {
 }
 
 export async function executePrefix(message, args) {
-  if (!hasTicketManagementAccess(message.member)) return prefixReply(message, '❌ Permissions insuffisantes.');
+  if (!isStaffOrAdmin(message.member)) return prefixReply(message, '❌ Permissions insuffisantes.');
 
   const mention = await resolveMemberFromInput(message.guild, args[0], message.mentions.members?.first());
   if (!mention) return replyUsage(message, `\`${message.client.prefix || '+'}unmute <id|@membre> [raison]\``);

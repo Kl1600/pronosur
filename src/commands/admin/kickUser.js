@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ApplicationCommandType, ContextMenuCommandBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { executeKick, hasTicketManagementAccess } from '../../services/moderationService.js';
+import { executeKick, isStaffOrAdmin } from '../../services/moderationService.js';
 
 const MODAL_PREFIX = 'userctx_kick_reason_';
 
@@ -27,7 +27,7 @@ export const data = new ContextMenuCommandBuilder()
   .setDMPermission(false);
 
 export async function executeUserContextMenu(interaction) {
-  if (!hasTicketManagementAccess(interaction.member)) {
+  if (!isStaffOrAdmin(interaction.member)) {
     return replyPlain(interaction, 'Permissions insuffisantes.');
   }
 
@@ -58,7 +58,7 @@ export async function executeUserContextMenu(interaction) {
 }
 
 export async function handleKickUserModalSubmit(interaction) {
-  if (!hasTicketManagementAccess(interaction.member)) {
+  if (!isStaffOrAdmin(interaction.member)) {
     return replyPlain(interaction, 'Permissions insuffisantes.');
   }
 
