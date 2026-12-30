@@ -33,7 +33,6 @@ function buildHelpContainer(prefix) {
     ],
     [
       `### Moderation`,
-      `> \`/clear\` \`${p}clear\` - Vider tous les messages du salon`,
       `> \`/dm\` \`${p}dm <id> <message>\` - Envoyer un message prive a un utilisateur`,
       `> \`/antilink\` \`${p}antilink [on/off/toggle/status]\` - Activer ou desactiver le filtre de liens Discord`,
       `> \`/wllink\` \`${p}wllink [add/remove] <id>\` - Autoriser un membre a envoyer des liens Discord`,
