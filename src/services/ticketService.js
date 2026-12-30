@@ -713,13 +713,33 @@ export function setAnonymousStaff(userId, enabled) {
   return enabled;
 }
 
+// Titre affiche au joueur : le plus haut de ces roles (serveur staff, sinon serveur principal)
+const STAFF_TITLES = [
+  ['fondateur', 'Fondateur'],
+  ['gerant', 'Gérant'],
+  ['developpeur', 'Développeur'],
+  ['administrateur', 'Administrateur'],
+  ['moderateur', 'Modérateur'],
+  ['support', 'Support']
+];
+
+function staffTitleOf(user) {
+  const client = user?.client;
+  const roleNames = new Set();
+  for (const guildId of [config.staffGuildId, config.guildId]) {
+    const member = client?.guilds?.cache?.get(guildId)?.members?.cache?.get(user.id);
+    for (const role of member?.roles?.cache?.values?.() || []) roleNames.add(normalizeRoleName(role.name));
+  }
+  return STAFF_TITLES.find(([key]) => roleNames.has(key))?.[1] || 'Staff';
+}
+
 function buildStaffReplyEmbed(author, content, anonymous = false) {
   const client = author.client;
   return new EmbedBuilder()
     .setAuthor(anonymous
       ? { name: 'Staff ParisLife RP', iconURL: client?.user?.displayAvatarURL({ size: 32 }) || undefined }
       : {
-          name: `${author.displayName || author.globalName || author.username} - Staff`,
+          name: `${author.displayName || author.globalName || author.username} - ${staffTitleOf(author)}`,
           iconURL: author.displayAvatarURL({ size: 32 })
         })
     .setDescription(content || '*(piece jointe)*')
