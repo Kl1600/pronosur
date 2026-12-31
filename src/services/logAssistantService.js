@@ -618,7 +618,8 @@ export function registerLogAssistant(client) {
       }
 
       if (message.author.bot || !message.guild) return;
-      const mentioned = message.mentions.users.has(client.user.id) && !message.mentions.everyone;
+      // Seulement une vraie mention « @bot » ecrite dans le message (pas le « Repondre » de Discord, qui mentionne aussi)
+      const mentioned = new RegExp(`<@!?${client.user.id}>`).test(message.content) && !message.mentions.everyone;
       const content = message.content.replace(new RegExp(`<@!?${client.user.id}>`, 'g'), '').trim();
       const word = normalize(content).replace(/[^a-z]/g, '');
       const key = `${message.channel.id}:${message.author.id}`;
