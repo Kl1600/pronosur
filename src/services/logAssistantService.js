@@ -31,9 +31,9 @@ function words(text) {
   return normalize(text)
     .replace(/<[@#][!&]?\d+>/g, ' ')
     .replace(/\b(license2?|licence|steam|fivem|xbl|live|discord|char\d*):[a-z0-9]+/g, ' ')
-    .replace(/[^a-z0-9_#@. ]+/g, ' ')
+    .replace(/[^a-z0-9_#@.\- ]+/g, ' ')
     .split(/\s+/)
-    .map(w => w.replace(/^[.@]+|[.]+$/g, ''))
+    .map(w => w.replace(/^[.@-]+|[.-]+$/g, ''))
     .filter(Boolean);
 }
 
@@ -82,6 +82,11 @@ export function isLogChannel(channel) {
   if (channel.type !== ChannelType.GuildText) return false;
   const parent = channel.parent;
   return Boolean(parent && normalize(parent.name).includes('logs'));
+}
+
+// « ❗・give-admin » -> « give-admin »
+export function cleanChannelName(name) {
+  return normalize(name).replace(/[^a-z0-9_-]+/g, '').replace(/^[-_]+|[-_]+$/g, '');
 }
 
 function logChannelsOf(guild) {
@@ -174,6 +179,25 @@ const TYPE_KEYWORDS = [
 ];
 const BUILTIN_WORDS = new Set(TYPE_KEYWORDS.flatMap(([keys]) => keys));
 
+// Mots de la question qui peuvent s'ecrire autrement dans les logs (FR / EN / ESX)
+const TERM_SYNONYMS = {
+  argent: ['argent', 'money', 'cash', 'liquide', 'bank', 'banque', 'black_money', 'sale', '€', '$'],
+  money: ['money', 'argent', 'cash', 'bank', 'banque', 'black_money'],
+  cash: ['cash', 'money', 'argent', 'liquide'],
+  liquide: ['liquide', 'cash', 'money', 'argent'],
+  banque: ['banque', 'bank'],
+  sale: ['black_money', 'sale', 'dirty'],
+  item: ['item', 'items', 'objet'],
+  items: ['item', 'items', 'objet'],
+  objet: ['objet', 'item', 'items'],
+  objets: ['objet', 'item', 'items'],
+  vehicule: ['vehicule', 'voiture', 'vehicle', 'car', 'plaque'],
+  voiture: ['voiture', 'vehicule', 'vehicle', 'car', 'plaque'],
+  job: ['job', 'metier', 'grade'],
+  metier: ['metier', 'job', 'grade']
+};
+const synonymsOf = (term) => TERM_SYNONYMS[term] || [term];
+
 const STOPWORDS = new Set(('qui quoi quand ou est c s se sest a as ai les le la l un une des de du d en dans pour par sur avec et ou mais ' +
   'il elle ils on je tu me moi te nous vous y au aux ce cet cette ces son sa ses leur leurs mon ma mes ton ta tes ' +
   'dernier derniere derniers dernieres recent recents recente recemment montre montres affiche donne donnes trouve cherche ' +
@@ -181,7 +205,7 @@ const STOPWORDS = new Set(('qui quoi quand ou est c s se sest a as ai les le la 
   'aujourd hui hier soir matin nuit heure heures h min minute minutes jour jours semaine cette ' +
   'que quel quelle quels quelles fait faits fais ete etait joueur joueurs personne personnes fois ya y avoir avait ' +
   'il ils elle elles lui eux tout tous toutes toute moment peu plus moins rien quelqu ' +
-  'id discord license licence pseudo nom identifiant good bad').split(/\s+/));
+  'id discord license licence pseudo nom identifiant good bad etre sont etais donner donne donnes').split(/\s+/));
 
 function parseTime(text) {
   const t = normalize(text).replace(/['’]/g, ' ');
@@ -223,8 +247,8 @@ export function parseQuestion(question, knownChannelNames = [], learned = new Ma
       if (keys.includes(token)) { types.add(type); used.add(token); }
     }
     // nom de salon tape directement (ex : « braquage_banque », « #log_parislife »)
-    const plain = token.replace(/^#/, '');
-    if (knownChannelNames.some(name => normalize(name) === plain)) { types.add(plain); used.add(token); }
+    const plain = token.replace(/^#/, '').replace(/-/g, '_');
+    if (plain.length >= 3 && knownChannelNames.some(name => cleanChannelName(name).replace(/-/g, '_') === plain)) { types.add(plain); used.add(token); }
     // mots appris grace aux « good » / « bad »
     if (!used.has(token) && learned.has(token)) {
       for (const type of learned.get(token)) { types.add(type); learnedUsed.push([token, type]); }
@@ -318,7 +342,10 @@ function disconnectHint(entry) {
 }
 
 function snippet(entry) {
-  const lines = String(entry.body || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = String(entry.body || '')
+    .replace(/<@&\d+>/g, '')                 // mentions de role (« @role inconnu »)
+    .replace(/<a?:\w+:\d+>/g, '')           // emojis personnalises
+    .split('\n').map(l => l.trim()).filter(Boolean);
   return lines.slice(0, 4).join(' | ').replace(/\s+/g, ' ').slice(0, 220);
 }
 
@@ -343,7 +370,7 @@ function channelNamesFromMentions(text, guild) {
   return [...String(text).matchAll(/<#(\d+)>/g)]
     .map(m => guild?.channels.cache.get(m[1])?.name)
     .filter(Boolean)
-    .map(normalize);
+    .map(cleanChannelName);
 }
 
 // Recherche complete a partir d'une question (et d'une eventuelle correction)
@@ -367,7 +394,7 @@ async function runSearch(client, question, extra = null) {
   const groups = [
     ...parsed.ids.map(id => [id]),
     ...parsed.licenses.map(lic => [lic]),
-    ...parsed.terms.map(term => [term, ...(resolved.get(term) || [])])
+    ...parsed.terms.map(term => [...synonymsOf(term), ...(resolved.get(term) || [])])
   ];
 
   const empty = !parsed.types.length && !groups.length && !parsed.time.label;
@@ -420,7 +447,8 @@ function buildAnswer({ parsed, resolved, results, relaxed, empty }, note = null)
     ? '### Le plus récent'
     : `### ${results.length} log${results.length > 1 ? 's' : ''} trouvé${results.length > 1 ? 's' : ''}`;
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    `${note ? `${note}\n` : ''}${header}\n-# ${criteria}${relaxed ? ' (sans les mots libres de la question)' : ''}`
+    `${note ? `${note}\n` : ''}${header}\n-# ${criteria}` +
+    (relaxed ? `\n> Aucun log ne contient ${freeTerms.map(t => `« ${t} »`).join(' ni ')} : voici les plus proches, sans ce mot. Réponds \`bad\` si ce n'est pas ça.` : '')
   ));
   appendSeparatorComponent(container);
 
@@ -428,7 +456,7 @@ function buildAnswer({ parsed, resolved, results, relaxed, empty }, note = null)
     const ts = Math.floor(entry.created_at / 1000);
     const hint = entry.channel_name.includes('deconnexion') ? disconnectHint(entry) : null;
     const first = parsed.singular && i === 0;
-    return `${first ? '**' : ''}<t:${ts}:f> · #${entry.channel_name}${first ? '**' : ''}\n` +
+    return `${first ? '**' : ''}<t:${ts}:f>${first ? '**' : ''} · <#${entry.channel_id}>\n` +
       `${snippet(entry)}${hint ? `\n> ${hint}` : ''}\n[Voir le log](${entry.url})`;
   });
 
