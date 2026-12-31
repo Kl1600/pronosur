@@ -1,3 +1,4 @@
+import { isCommandDisabledIn } from '../../utils/commandScope.js';
 import { handleComponentInteraction } from '../../handlers/componentHandler.js';
 import { handleTicketCategorySelect, handleTicketRemoveSelect, handleTicketAddModal, handleReplyEditModal } from '../../services/ticketService.js';
 import { handleStaffApplySelectMenu, handleStaffApplyModalSubmit } from '../../services/recruitmentService.js';
@@ -36,6 +37,7 @@ function getInteractionCommand(client, interaction) {
       ? 'message'
       : 'chat';
 
+  if (isCommandDisabledIn(interaction.commandName, interaction.guildId)) return null;
   return client.applicationCommands?.get(`${typeKey}:${interaction.commandName}`)
     || client.commands?.get(interaction.commandName)
     || null;
@@ -147,6 +149,10 @@ export default {
     // Slash Commands
     if (interaction.isChatInputCommand()) {
       try {
+        if (isCommandDisabledIn(interaction.commandName, interaction.guildId)) {
+          await interaction.reply({ content: 'Cette commande est désactivée sur ce serveur.', flags: MessageFlags.Ephemeral }).catch(() => null);
+          return;
+        }
         const command = getInteractionCommand(client, interaction);
         if (!command) return;
 

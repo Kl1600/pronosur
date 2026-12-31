@@ -1,3 +1,4 @@
+import { isCommandDisabledIn } from '../../utils/commandScope.js';
 import config from '../../config/config.js';
 import { getLanguage, t } from '../../utils/language.js';
 import * as logger from '../../utils/logger.js';
@@ -59,6 +60,8 @@ export default {
 
     const command = client.commands.get(commandName);
     if (!command) return;
+    // Commandes de moderation desactivees sur le serveur principal : ignorees
+    if (isCommandDisabledIn(command.data?.name || commandName, message.guild.id)) return;
 
     const lang = 'fr'; // Force le français par défaut pour les commandes préfixées
 

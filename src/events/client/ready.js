@@ -6,6 +6,7 @@ import { startStatusMaintenance } from '../../services/statusService.js';
 import { initializeGuildTagTracking } from '../../services/guildTagService.js';
 import { loadTicketData, registerTicketListeners, initTicketSystem } from '../../services/ticketService.js';
 import { warmOwnerCache } from '../../utils/owner.js';
+import { commandsForGuild } from '../../utils/commandScope.js';
 import { syncReferents } from '../../services/referentService.js';
 import { registerLogAssistant, initLogAssistant } from '../../services/logAssistantService.js';
 import dbService from '../../database/dbProxy.js';
@@ -107,7 +108,7 @@ export default {
 
       for (const guildId of targetGuildIds) {
         await rest.put(Routes.applicationGuildCommands(client.user.id, guildId), {
-          body: slashCommandsData
+          body: commandsForGuild(slashCommandsData, guildId)
         });
       }
 

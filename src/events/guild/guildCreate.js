@@ -1,5 +1,6 @@
 import { REST, Routes } from 'discord.js';
 import config from '../../config/config.js';
+import { commandsForGuild } from '../../utils/commandScope.js';
 import * as logger from '../../utils/logger.js';
 
 // Quand le bot rejoint un serveur : ses commandes slash y sont enregistrees tout de suite
@@ -8,7 +9,7 @@ export default {
   name: 'guildCreate',
   once: false,
   async execute(guild, client) {
-    const commands = client.slashCommandsData || [];
+    const commands = commandsForGuild(client.slashCommandsData || [], guild.id);
     if (!config.token || commands.length === 0) return;
 
     try {
