@@ -253,7 +253,9 @@ function buildDmTicketPanel(ticket, { closed = false, closedBy = null, participa
   if (removed) {
     bodyText = removedBy === 'toi'
       ? 'Tu as quitte ce ticket.'
-      : `Tu as ete retire de ce ticket${removedBy ? ` par **${removedBy}**` : ''}.`;
+      : removedBy === '__depart_serveur__'
+        ? 'Tu as quitte le serveur ParisLife RP : tu ne fais plus partie de ce ticket.'
+        : `Tu as ete retire de ce ticket${removedBy ? ` par **${removedBy}**` : ''}.`;
   } else if (closed) {
     bodyText = `Ce ticket est ferme${closedBy ? ` par **${closedBy}**` : ''}.\n` +
       'Merci d\'avoir contacte le support ParisLife RP. Tu peux en ouvrir un nouveau depuis le salon support.';
@@ -1289,6 +1291,23 @@ export async function handleTicketAddModal(interaction) {
   await interaction.editReply({ content: result }).catch(() => null);
 }
 
+const DEPART_SERVEUR = '__depart_serveur__';
+
+/**
+ * Un membre quitte le serveur principal : son ticket est ferme,
+ * ou il est retire du ticket dans lequel il avait ete ajoute.
+ */
+export async function handleMemberLeftMainGuild(client, user) {
+  const ownerId = ownerOf(user.id);
+  if (!ownerId) return null;
+  if (ownerId === user.id) {
+    await closeTicket(client, ownerId, `${user.tag} (a quitte le serveur)`);
+    return 'ferme';
+  }
+  await removeParticipant(client, ownerId, user.id, DEPART_SERVEUR);
+  return 'retire';
+}
+
 async function removeParticipant(client, ownerId, participantId, removedBy) {
   const ticket = activeTickets.get(ownerId);
   const info = ticket?.participants?.[participantId];
@@ -1310,12 +1329,15 @@ async function removeParticipant(client, ownerId, participantId, removedBy) {
   }
 
   const left = removedBy === 'toi';
+  const leftServer = removedBy === DEPART_SERVEUR;
   await postStaffNotice(
     client, ticket,
-    left ? `<@${participantId}> (\`${info.tag}\`) a quitte le ticket.` : `<@${participantId}> (\`${info.tag}\`) a ete retire du ticket par **${removedBy}**.`,
+    leftServer ? `<@${participantId}> (\`${info.tag}\`) a quitte le serveur : retire du ticket.`
+      : left ? `<@${participantId}> (\`${info.tag}\`) a quitte le ticket.`
+        : `<@${participantId}> (\`${info.tag}\`) a ete retire du ticket par **${removedBy}**.`,
     config.colors.secondary
   );
-  await notifyTicketPlayers(client, ownerId, ticket, `**${info.tag}** ${left ? 'a quitte' : 'a ete retire du'} ticket.`);
+  await notifyTicketPlayers(client, ownerId, ticket, `**${info.tag}** ${leftServer ? 'a quitte le serveur et n\'est plus dans le' : left ? 'a quitte le' : 'a ete retire du'} ticket.`);
   return true;
 }
 
