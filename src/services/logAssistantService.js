@@ -205,7 +205,7 @@ const STOPWORDS = new Set(('qui quoi quand ou est c s se sest a as ai les le la 
   'aujourd hui hier soir matin nuit heure heures h min minute minutes jour jours semaine cette ' +
   'que quel quelle quels quelles fait faits fais ete etait joueur joueurs personne personnes fois ya y avoir avait ' +
   'il ils elle elles lui eux tout tous toutes toute moment peu plus moins rien quelqu ' +
-  'id discord license licence pseudo nom identifiant good bad etre sont etais donner donne donnes').split(/\s+/));
+  'id discord license licence pseudo nom identifiant good bad etre sont etais donner donne donnes meme soi auto').split(/\s+/));
 
 function parseTime(text) {
   const t = normalize(text).replace(/['’]/g, ' ');
@@ -266,10 +266,13 @@ export function parseQuestion(question, knownChannelNames = [], learned = new Ma
 
   const terms = quoted.length ? quoted : tokens.filter(tok =>
     !used.has(tok) && !STOPWORDS.has(tok) && !/^\d+$/.test(tok) && !licenses.includes(tok)
-    && tok.length >= 3 && tok !== 'alt' && tok !== 'f4'
+    && tok.length >= 3 && tok !== 'alt' && tok !== 'f4' && !/^(lui|soi)-?meme$/.test(tok)
   );
 
   const n = normalize(raw);
+  // « s'est give », « se give », « a lui-meme » : give fait a soi-meme (champ « Give a lui-meme : Oui » des logs)
+  const selfGive = /\bs ?(est|etre|etait)\s+(auto)?give|\bse\s+(auto)?give|\bautogive|lui[- ]?meme|soi[- ]?meme/.test(n.replace(/['’]/g, ' '));
+  if (selfGive) types.add('give');
   const singular = /\ben dernier\b|\bdernier\b|\bderniere\b/.test(n) && !/\bderniers\b|\bdernieres\b/.test(n);
 
   return {
@@ -279,6 +282,7 @@ export function parseQuestion(question, knownChannelNames = [], learned = new Ma
     terms: [...new Set(terms)],
     time,
     singular,
+    selfGive,
     learnedUsed
   };
 }
@@ -346,7 +350,22 @@ function snippet(entry) {
     .replace(/<@&\d+>/g, '')                 // mentions de role (« @role inconnu »)
     .replace(/<a?:\w+:\d+>/g, '')           // emojis personnalises
     .split('\n').map(l => l.trim()).filter(Boolean);
-  return lines.slice(0, 4).join(' | ').replace(/\s+/g, ' ').slice(0, 220);
+  if (lines.length <= 1) return (lines[0] || '').slice(0, 300);
+  const [title, ...rest] = lines;
+  const rank = (line) => {
+    const l = normalize(line);
+    if (/^(montant|item|quantite|type|raison|give a lui-meme : oui|arme|vehicule|plaque|grade)\b/.test(l)) return 0;
+    if (/^(staff|joueur|nom rp|nom prenom rp|nom|cible|auteur)\b/.test(l)) return 1;
+    if (/^(license|licence|identifiant|discord|position|🆔|give a lui-meme : non|metier)/.test(l)) return 3;
+    return 2;
+  };
+  const picked = rest.map((line, i) => ({ line, i, r: rank(line) }))
+    .filter(x => x.r < 3)
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .slice(0, 5)
+    .sort((a, b) => a.i - b.i)
+    .map(x => x.line);
+  return [title, ...picked].join(' | ').replace(/\s+/g, ' ').slice(0, 300);
 }
 
 function helpText() {
@@ -391,7 +410,9 @@ async function runSearch(client, question, extra = null) {
 
   const resolved = await resolveDiscordNames(client, parsed.terms);
   parsed.playerNames = [...resolved.keys()];
+  const selfGroup = parsed.selfGive ? [['lui-meme : oui', '(a lui-meme)']] : [];
   const groups = [
+    ...selfGroup,
     ...parsed.ids.map(id => [id]),
     ...parsed.licenses.map(lic => [lic]),
     ...parsed.terms.map(term => [...synonymsOf(term), ...(resolved.get(term) || [])])
@@ -405,6 +426,7 @@ async function runSearch(client, question, extra = null) {
   let relaxed = false;
   // Rien trouve avec tous les mots : on reessaie sans les mots libres (souvent des mots de la phrase)
   const strictGroups = [
+    ...selfGroup,
     ...parsed.ids.map(id => [id]),
     ...parsed.licenses.map(lic => [lic]),
     ...parsed.terms.filter(t => resolved.has(t)).map(t => [t, ...resolved.get(t)])
@@ -431,6 +453,7 @@ function buildAnswer({ parsed, resolved, results, relaxed, empty }, note = null)
   ];
   const criteria = [
     parsed.types.length ? `type : ${parsed.types.join(', ')}` : null,
+    parsed.selfGive ? 'give à lui-même' : null,
     players.length ? `joueur : ${players.join(', ')}` : null,
     freeTerms.length && !relaxed ? `mots : ${freeTerms.join(', ')}` : null,
     parsed.time.label ? `période : ${parsed.time.label}` : null
