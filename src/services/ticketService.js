@@ -1071,11 +1071,9 @@ async function closeTicket(client, userId, closedBy) {
       const user = await client.users.fetch(userId);
       const dmChannel = await user.createDM();
       const dmClosedBy = closedBy === user.tag ? 'toi' : closedBy;
-      if (ticket.dmMessageId) {
-        await editV2ChannelMessage(dmChannel, ticket.dmMessageId, buildDmTicketPanel(ticket, { closed: true, closedBy: dmClosedBy }))
-          .catch(() => null);
-      }
-      await sendV2Container(dmChannel, buildDmTicketPanel(ticket, { closed: true, closedBy: dmClosedBy }));
+      // Un seul message « ticket ferme » reste : tous les autres messages du bot sont effaces
+      const closedMessage = await sendV2Container(dmChannel, buildDmTicketPanel(ticket, { closed: true, closedBy: dmClosedBy }));
+      cleanDmInBackground(client, dmChannel, closedMessage?.id);
     } catch {
       // MP fermes
     }
@@ -1085,10 +1083,8 @@ async function closeTicket(client, userId, closedBy) {
       try {
         const participant = await client.users.fetch(participantId);
         const dmChannel = await participant.createDM();
-        if (info.dmMessageId) {
-          await editV2ChannelMessage(dmChannel, info.dmMessageId, buildDmTicketPanel(ticket, { closed: true, closedBy })).catch(() => null);
-        }
-        await sendV2Container(dmChannel, buildDmTicketPanel(ticket, { closed: true, closedBy }));
+        const closedMessage = await sendV2Container(dmChannel, buildDmTicketPanel(ticket, { closed: true, closedBy }));
+        cleanDmInBackground(client, dmChannel, closedMessage?.id);
       } catch {
         // MP fermes
       }
@@ -1364,10 +1360,9 @@ async function removeParticipant(client, ownerId, participantId, removedBy) {
   try {
     const participant = await client.users.fetch(participantId);
     const dmChannel = await participant.createDM();
-    if (info.dmMessageId) {
-      await editV2ChannelMessage(dmChannel, info.dmMessageId, buildDmTicketPanel(ticket, { participant: true, removed: true, removedBy })).catch(() => null);
-    }
-    await sendV2Container(dmChannel, buildDmTicketPanel(ticket, { participant: true, removed: true, removedBy }));
+    // Comme a la fermeture : un seul message reste dans le MP
+    const removedMessage = await sendV2Container(dmChannel, buildDmTicketPanel(ticket, { participant: true, removed: true, removedBy }));
+    cleanDmInBackground(client, dmChannel, removedMessage?.id);
   } catch {
     // MP fermes
   }
