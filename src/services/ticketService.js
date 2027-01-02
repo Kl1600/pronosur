@@ -408,6 +408,38 @@ export async function initTicketSystem(client) {
   }
 }
 
+// ── Nettoyage du MP ───────────────────────────────────────────
+// Un bot peut supprimer ses propres messages dans un MP, pas ceux du joueur.
+// A l'ouverture d'un nouveau ticket : on efface les messages du bot plus anciens
+// que le nouveau panneau (anciens tickets), en arriere-plan pour ne pas ralentir l'ouverture.
+const DM_CLEAN_MAX_SCAN = 500;
+
+export async function cleanOldBotDmMessages(client, dmChannel, keepFromId) {
+  if (!dmChannel?.messages?.fetch || !client?.user) return 0;
+  let before = keepFromId;
+  let scanned = 0;
+  let deleted = 0;
+  while (scanned < DM_CLEAN_MAX_SCAN) {
+    const batch = await dmChannel.messages.fetch({ limit: 100, before }).catch(() => null);
+    if (!batch?.size) break;
+    for (const message of batch.values()) {
+      if (message.author?.id !== client.user.id) continue;
+      if (await message.delete().then(() => true).catch(() => false)) deleted++;
+    }
+    scanned += batch.size;
+    before = batch.last().id;
+    if (batch.size < 100) break;
+  }
+  if (deleted) logger.info(`[TICKET] MP nettoye : ${deleted} anciens messages du bot supprimes`);
+  return deleted;
+}
+
+function cleanDmInBackground(client, dmChannel, keepFromId) {
+  if (!keepFromId) return;
+  cleanOldBotDmMessages(client, dmChannel, keepFromId)
+    .catch(err => logger.error('[TICKET] Nettoyage du MP impossible:', err.message));
+}
+
 // ── Changer la categorie d'un ticket (/categorie) ─────────────
 function findTicketCategory(input) {
   const raw = String(input || '').trim().toLowerCase();
@@ -570,6 +602,7 @@ export async function handleTicketCategorySelect(interaction) {
       categoryColor: category.color,
       openedAt
     }));
+    cleanDmInBackground(interaction.client, dmChannel, dmMessage?.id);
 
     // 2. Salon sur le serveur staff
     const staffGuild = await interaction.client.guilds.fetch(config.staffGuildId);
@@ -1212,6 +1245,7 @@ export async function addParticipantToTicket(client, channelId, targetInput, act
   try {
     const dmChannel = await member.user.createDM();
     panel = await sendV2Container(dmChannel, buildDmTicketPanel(ticket, { participant: true }));
+    cleanDmInBackground(client, dmChannel, panel?.id);
   } catch {
     return `Impossible d'envoyer un MP a <@${member.id}> (MP fermes). Il n'a pas ete ajoute.`;
   }
