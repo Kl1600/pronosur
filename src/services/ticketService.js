@@ -720,6 +720,7 @@ const STAFF_TITLES = [
   ['fondateur', 'Fondateur'],
   ['gerant', 'Gérant'],
   ['developpeur', 'Développeur'],
+  ['aide developpeur', 'Aide développeur'],
   ['administrateur', 'Administrateur'],
   ['moderateur', 'Modérateur'],
   ['support', 'Support']
