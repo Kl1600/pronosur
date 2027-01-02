@@ -736,23 +736,27 @@ function staffTitleOf(user) {
   return STAFF_TITLES.find(([key]) => roleNames.has(key))?.[1] || 'Staff';
 }
 
-function buildStaffReplyEmbed(author, content, anonymous = false) {
-  const client = author.client;
-  return new EmbedBuilder()
-    .setAuthor(anonymous
-      ? { name: 'Staff ParisLife RP', iconURL: client?.user?.displayAvatarURL({ size: 32 }) || undefined }
-      : {
-          name: `${author.displayName || author.globalName || author.username} - ${staffTitleOf(author)}`,
-          iconURL: author.displayAvatarURL({ size: 32 })
-        })
-    .setDescription(content || '*(piece jointe)*')
-    .setColor(config.colors.primary);
+// Reponse du staff en message normal (pas d'embed) : « **Nom - Role** » puis le texte
+const STAFF_REPLY_MAX = 1900; // limite Discord d'un message : 2000 caracteres, nom compris
+
+function staffReplyHeader(author, anonymous = false) {
+  return anonymous
+    ? 'Staff ParisLife RP'
+    : `${author.displayName || author.globalName || author.username} - ${staffTitleOf(author)}`;
+}
+
+function buildStaffReplyMessage(author, content, anonymous = false) {
+  return {
+    content: `**${staffReplyHeader(author, anonymous)}**${content ? `\n${content}` : ''}`,
+    embeds: [],
+    allowedMentions: { parse: [] }
+  };
 }
 
 function buildStaffCopy(replyId, author, content, failed = [], editedBy = null, anonymous = false) {
   // Cote staff, on garde toujours le vrai nom ; la mention "anonyme" indique ce que voit le joueur
-  const embed = buildStaffReplyEmbed(author, content)
-    .setFooter({ text: `Envoye au joueur${anonymous ? ' en anonyme' : ''}${editedBy ? ` | modifie par ${editedBy}` : ''}` });
+  const info = `Envoyé au joueur${anonymous ? ' en anonyme' : ''}${editedBy ? ` | modifié par ${editedBy}` : ''}`;
+  const failedLine = failed.length ? `\n-# Non reçu par : ${failed.map(id => `<@${id}>`).join(', ')} (MP fermés).` : '';
   const components = [
     new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -761,8 +765,12 @@ function buildStaffCopy(replyId, author, content, failed = [], editedBy = null, 
         .setStyle(ButtonStyle.Secondary)
     )
   ];
-  const text = failed.length ? `Non recu par : ${failed.map(id => `<@${id}>`).join(', ')} (MP fermes).` : undefined;
-  return { content: text, embeds: [embed], components, allowedMentions: { parse: [] } };
+  return {
+    content: `**${staffReplyHeader(author)}**${content ? `\n${content}` : ''}\n-# ${info}${failedLine}`,
+    embeds: [],
+    components,
+    allowedMentions: { parse: [] }
+  };
 }
 
 /**
@@ -776,17 +784,17 @@ export async function sendStaffReply(client, channel, author, content, files = [
 
   const text = String(content || '').trim();
   if (!text && !files.length) return { error: 'Message vide.' };
-  if (text.length > 4000) return { error: 'Message trop long (4000 caracteres maximum).' };
+  if (text.length > STAFF_REPLY_MAX) return { error: `Message trop long (${STAFF_REPLY_MAX} caracteres maximum).` };
 
   const isAnonymous = anonymous ?? isAnonymousStaff(author.id);
   const replyId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const embed = buildStaffReplyEmbed(author, text, isAnonymous);
+  const replyMessage = buildStaffReplyMessage(author, text, isAnonymous);
   const dm = [];
   const failed = [];
 
   for (const playerId of ticketPlayerIds(ownerId, ticket)) {
     const player = await client.users.fetch(playerId).catch(() => null);
-    const sent = await player?.send({ embeds: [embed], files: files.length ? files : undefined }).catch(() => null);
+    const sent = await player?.send({ ...replyMessage, files: files.length ? files : undefined }).catch(() => null);
     if (sent) dm.push({ userId: playerId, channelId: sent.channelId, messageId: sent.id });
     else failed.push(playerId);
   }
@@ -838,10 +846,11 @@ export async function editStaffReply(client, ownerId, replyId, newContent, edito
   const text = String(newContent || '').trim();
   if (!text) return { error: 'Message vide.' };
   if (text === reply.content) return { unchanged: true };
+  if (text.length > STAFF_REPLY_MAX) return { error: `Message trop long (${STAFF_REPLY_MAX} caracteres maximum).` };
 
   const author = await client.users.fetch(reply.authorId).catch(() => null);
   if (!author) return { error: 'Auteur introuvable.' };
-  const embed = buildStaffReplyEmbed(author, text, reply.anonymous);
+  const replyMessage = buildStaffReplyMessage(author, text, reply.anonymous);
 
   let silent = 0;
   let visible = 0;
@@ -854,7 +863,7 @@ export async function editStaffReply(client, ownerId, replyId, newContent, edito
     const canReplaceSilently = last?.id === original.id && !reply.hasFiles;
 
     if (canReplaceSilently) {
-      const resent = await dmChannel.send({ embeds: [embed] }).catch(() => null);
+      const resent = await dmChannel.send(replyMessage).catch(() => null);
       if (resent) {
         await original.delete().catch(() => null);
         target.messageId = resent.id;
@@ -862,7 +871,7 @@ export async function editStaffReply(client, ownerId, replyId, newContent, edito
         continue;
       }
     }
-    if (await original.edit({ embeds: [embed] }).catch(() => null)) visible++;
+    if (await original.edit(replyMessage).catch(() => null)) visible++;
   }
 
   reply.content = text;
@@ -899,8 +908,8 @@ export async function handleReplyEditButton(interaction) {
         .setCustomId('content')
         .setLabel('Nouveau message')
         .setStyle(TextInputStyle.Paragraph)
-        .setValue(reply.content.slice(0, 4000))
-        .setMaxLength(4000)
+        .setValue(reply.content.slice(0, 1900))
+        .setMaxLength(1900)
         .setRequired(true)
     )
   );

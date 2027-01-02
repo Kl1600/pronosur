@@ -11,7 +11,7 @@ export const data = new SlashCommandBuilder()
       .setName('message')
       .setDescription('Message envoye en MP au joueur')
       .setRequired(true)
-      .setMaxLength(4000)
+      .setMaxLength(1900)
   )
   .addAttachmentOption(option =>
     option
