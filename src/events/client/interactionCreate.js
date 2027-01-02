@@ -16,7 +16,7 @@ import { handleRolePanelModalSubmit } from '../../services/rolePanelService.js';
 import { handlePatchNoteModalSubmit } from '../../commands/admin/patchnote.js';
 
 const SLASH_MODAL_COMMANDS = new Set(['patchnote']);
-const SLASH_EPHEMERAL_COMMANDS = new Set(['help', 'restart', 'sync', 'setup', 'clear', 'categorie', 'r', 'anonyme', 'ping']);
+const SLASH_EPHEMERAL_COMMANDS = new Set(['help', 'restart', 'sync', 'setup', 'clear', 'categorie', 'r', 'ano', 'anonyme', 'ping']);
 const BUTTON_MODAL_PREFIXES = [
   'staffapply_open',
   'staffapply_start',

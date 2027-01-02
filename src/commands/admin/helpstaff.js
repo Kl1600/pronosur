@@ -23,7 +23,7 @@ function buildStaffHelpContainer(prefix) {
     new TextDisplayBuilder().setContent([
       '***__Comment marchent les tickets :__***',
       '**1.** Le joueur ouvre un ticket : il parle au bot en MP, ses messages arrivent dans le salon du ticket.',
-      `**2.** Les messages normaux du salon restent **entre le staff**. Seuls \`/r\` et \`${prefix}r\` partent au joueur.`,
+      `**2.** Les messages normaux du salon restent **entre le staff**. Seuls \`/r\`, \`/ano\` et leurs versions \`${prefix}\` partent au joueur.`,
       `**3.** Une réponse se modifie après envoi : bouton **Modifier** sous la copie \`/r\`, ou modifie ton message \`${prefix}r\`.`,
       '**4.** Boutons du panneau : **Ajouter** / **Retirer** un joueur, **Fermer** le ticket (salon supprimé 3 s après).'
     ].join('\n'))
@@ -34,6 +34,7 @@ function buildStaffHelpContainer(prefix) {
     new TextDisplayBuilder().setContent([
       '### Tickets',
       `> \`/r\` \`${prefix}r <message>\` - Répondre au joueur`,
+      `> \`/ano\` \`${prefix}ano <message>\` - Répondre en anonyme (« Staff ParisLife RP »)`,
       `> \`/anonyme\` \`${prefix}anonyme [on/off]\` - Répondre en « Staff ParisLife RP »`,
       `> \`/ping\` \`${prefix}ping\` - Être mentionné quand le joueur répond dans ce ticket`,
       `> \`/add\` \`${prefix}add <joueur>\` - Ajouter un joueur du serveur principal`,

@@ -18,12 +18,6 @@ export const data = new SlashCommandBuilder()
       .setName('fichier')
       .setDescription('Image ou fichier a joindre')
       .setRequired(false)
-  )
-  .addBooleanOption(option =>
-    option
-      .setName('anonyme')
-      .setDescription('Le joueur voit "Staff ParisLife RP" au lieu de ton nom (par defaut : ton mode /anonyme)')
-      .setRequired(false)
   );
 
 export async function executeSlash(interaction) {
@@ -41,8 +35,7 @@ export async function executeSlash(interaction) {
     interaction.user,
     interaction.options.getString('message', true),
     files,
-    null,
-    interaction.options.getBoolean('anonyme')
+    null
   );
 
   if (result.error) {

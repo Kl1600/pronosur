@@ -299,7 +299,7 @@ function buildStaffTicketPanel(ticket, user) {
     `**Compte cree** <t:${Math.floor(user.createdTimestamp / 1000)}:D>`
   );
   const hint = new TextDisplayBuilder().setContent(
-    `-# Pour repondre au joueur : \`/r\` ou \`${config.prefix}r <message>\`. Les autres messages de ce salon restent entre le staff.`
+    `-# Pour repondre au joueur : \`/r\` ou \`${config.prefix}r <message>\`, en anonyme : \`/ano\` ou \`${config.prefix}ano <message>\`. Les autres messages de ce salon restent entre le staff.`
   );
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('ticket_add').setLabel('Ajouter').setStyle(ButtonStyle.Secondary),
@@ -769,7 +769,7 @@ function staffTitleOf(user) {
   return STAFF_TITLES.find(([key]) => roleNames.has(key))?.[1] || 'Staff';
 }
 
-// Reponse du staff en message normal (pas d'embed) : « **Nom - Role** » puis le texte
+// Reponse du staff en message normal (pas d'embed) : « **Nom - Role:** texte »
 const STAFF_REPLY_MAX = 1900; // limite Discord d'un message : 2000 caracteres, nom compris
 
 function staffReplyHeader(author, anonymous = false) {
@@ -780,7 +780,7 @@ function staffReplyHeader(author, anonymous = false) {
 
 function buildStaffReplyMessage(author, content, anonymous = false) {
   return {
-    content: `**${staffReplyHeader(author, anonymous)}**${content ? `\n${content}` : ''}`,
+    content: `**${staffReplyHeader(author, anonymous)}:**${content ? ` ${content}` : ''}`,
     embeds: [],
     allowedMentions: { parse: [] }
   };
@@ -799,7 +799,7 @@ function buildStaffCopy(replyId, author, content, failed = [], editedBy = null, 
     )
   ];
   return {
-    content: `**${staffReplyHeader(author)}**${content ? `\n${content}` : ''}\n-# ${info}${failedLine}`,
+    content: `**${staffReplyHeader(author)}:**${content ? ` ${content}` : ''}\n-# ${info}${failedLine}`,
     embeds: [],
     components,
     allowedMentions: { parse: [] }
@@ -973,7 +973,7 @@ async function handleStaffMessageUpdate(oldMessage, newMessage) {
   const message = newMessage.partial ? await newMessage.fetch().catch(() => null) : newMessage;
   if (!message) return;
 
-  const match = message.content.match(new RegExp(`^${escapeRegExp(config.prefix)}r(?:\\s+([\\s\\S]*))?$`, 'i'));
+  const match = message.content.match(new RegExp(`^${escapeRegExp(config.prefix)}(?:r|ano)(?:\\s+([\\s\\S]*))?$`, 'i'));
   if (!match?.[1]?.trim()) return;
 
   const result = await editStaffReply(message.client, link.ownerId, link.replyId, match[1], message.author);
