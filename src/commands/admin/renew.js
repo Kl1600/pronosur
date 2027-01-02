@@ -18,7 +18,7 @@ function resolveTargetChannel(source) {
   return null;
 }
 
-async function renewChannel(channel, reason) {
+async function renewChannel(channel, reason, onCloned = () => {}) {
   const clonedChannel = await channel.clone({
     name: channel.name,
     reason
@@ -29,9 +29,12 @@ async function renewChannel(channel, reason) {
   if (!clonedChannel) {
     throw new Error('Impossible de dupliquer le salon.');
   }
+  onCloned(clonedChannel);
 
   if (clonedChannel.id !== channel.id) {
     await channel.delete(reason).catch(err => {
+      // 10003 = salon deja supprime : le renouvellement a quand meme reussi
+      if (err?.code === 10003) return;
       throw new Error(err?.message || "Impossible de supprimer l'ancien salon.");
     });
   }
@@ -90,13 +93,17 @@ export async function executePrefix(message, args) {
 
   const reason = args.filter(arg => !arg.startsWith('<#')).join(' ') || 'Renouvellement du salon';
 
+  let newChannel = null;
   try {
-    const newChannel = await renewChannel(channel, reason);
-    await newChannel.send(`✅ Salon renouvelé par ${message.author.toString()}.`).catch(() => null);
+    newChannel = await renewChannel(channel, reason, (created) => { newChannel = created; });
+    await newChannel.send(`Salon renouvelé par ${message.author.toString()}.`).catch(() => null);
     await message.delete().catch(() => null);
   } catch (err) {
     logger.error('Erreur renew prefix:', err);
-    await prefixReply(message, `❌ ${err.message || 'Impossible de renouveler le salon.'}`);
+    // L'ancien salon peut deja etre supprime : on repond la ou c'est encore possible
+    const text = `${err.message || 'Impossible de renouveler le salon.'}`;
+    const where = message.channel && !message.channel.deleted ? message.channel : newChannel;
+    await where?.send?.({ content: text, allowedMentions: { parse: [] } }).catch(() => null);
   }
 }
 
