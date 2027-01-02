@@ -35,9 +35,13 @@ async function blockMultipleDiscordLinks(message) {
   return true;
 }
 
-function buildSnapshot(enabledRow, whitelistRows, blacklistRows) {
+// Serveur principal : antilink toujours actif (la commande /antilink y est desactivee).
+// Pour le couper : ANTILINK_SERVEUR_PRINCIPAL=off dans le .env
+const MAIN_GUILD_ANTILINK = String(process.env.ANTILINK_SERVEUR_PRINCIPAL || 'on').toLowerCase() !== 'off';
+
+function buildSnapshot(enabledRow, whitelistRows, blacklistRows, guildId = null) {
   return {
-    enabled: Boolean(enabledRow?.enabled),
+    enabled: Boolean(enabledRow?.enabled) || (MAIN_GUILD_ANTILINK && guildId === config.guildId),
     whitelist: new Set((whitelistRows || []).map(row => row.user_id)),
     blacklist: new Set((blacklistRows || []).map(row => row.user_id)),
     refreshedAt: Date.now()
@@ -51,7 +55,7 @@ async function loadGuildSnapshot(guildId) {
     dbService.getGuildAntiLinkBlacklist(guildId).catch(() => [])
   ]);
 
-  const snapshot = buildSnapshot(enabledRow, whitelistRows, blacklistRows);
+  const snapshot = buildSnapshot(enabledRow, whitelistRows, blacklistRows, guildId);
   guildAntiLinkCache.set(guildId, snapshot);
   return snapshot;
 }
