@@ -7,7 +7,6 @@ import { initializeGuildTagTracking } from '../../services/guildTagService.js';
 import { loadTicketData, registerTicketListeners, initTicketSystem } from '../../services/ticketService.js';
 import { warmOwnerCache } from '../../utils/owner.js';
 import { commandsForGuild } from '../../utils/commandScope.js';
-import { syncReferents } from '../../services/referentService.js';
 import { registerLogAssistant, initLogAssistant } from '../../services/logAssistantService.js';
 import dbService from '../../database/dbProxy.js';
 import config from '../../config/config.js';
@@ -57,7 +56,6 @@ export default {
     });
     await warmOwnerCache(client);
     await initTicketSystem(client);
-    await syncReferents(client).catch(err => logger.error('[REFERENTS] Synchronisation impossible:', err));
     await initLogAssistant(client);
     await initializeGuildTagTracking(client).catch(err => {
       logger.error('Impossible d\'initialiser le suivi des tags serveur:', err);
